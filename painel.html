@@ -785,7 +785,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.43.1";
+const VERSAO="1.43.2";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1095,7 +1095,9 @@ const margemDe=p=>p.margemPct??D.config.margemPct;
 const precoSugerido=(p,c=custoProduto(p))=>r2(arredondar(c.unit*(1+margemDe(p)/100)));
 const precoDe=p=>p.precoVenda!=null?p.precoVenda:precoSugerido(p);
 const produtoPorNome=n=>{const k=norm(n);return k?D.produtos.find(p=>norm(p.nome)===k):null};
-const fmtTempo=h=>{const t=Math.round(h*60);return t>=60?`${Math.floor(t/60)}h${String(t%60).padStart(2,"0")}`:`${t} min`};
+// 1.43.2: dias, horas e minutos (ex.: 1d 5h 54min; 5h 54min; 45 min)
+const fmtTempo=h=>{const t=Math.round((+h||0)*60),d=Math.floor(t/1440),hh=Math.floor(t/60)%24,m=t%60;
+  return t<60?`${t} min`:[d?`${d}d`:"",hh?`${hh}h`:"",m?`${m}min`:""].filter(Boolean).join(" ")};
 // "⏱️ 7 min (aquecer e calibrar) + 8 min × 4 peças = 39 min"
 // 1.23.3: o trabalho manual soma no tempo total (a impressão sozinha é a que se confere com o fatiador)
 const contaTempo=c=>c.tPeca==null?"":`<div class="calc" style="margin-bottom:8px">⏱️ Impressão ${fmtHMS(c.horas*60)}${c.un>1?` (${c.un} peças, ${fmtHMS(c.horas*60/c.un)} cada)`:""}`+
@@ -2786,7 +2788,8 @@ window.novoMat=m=>{$("#modal").hidden=true;
 $("#cfgMinimo").onchange=e=>{D.config.estoqueMinimoG=Math.max(0,Math.round(+e.target.value||0));salvar();render()};
 function renderPecasProntas(){const L=lotesPecas();let total=0;
   const rows=D.produtos.map(p=>{const A=(L[p.id]||[]).filter(l=>l.resto>1e-6),n=soma(A,l=>l.resto);if(!(n>0))return"";const val=soma(A,l=>l.resto*l.custo);total+=val;
-    return`<tr><td>${esc(p.nome)}</td><td class="n"><b>${num(n,0)}</b></td><td class="n">${brl(val/n)}${A.length>1?`<br><span class="muted">${A.map(l=>`${num(l.resto,0)} a ${brl(l.custo)}`).join(" + ")}</span>`:""}</td><td class="n"><b>${brl(val)}</b></td></tr>`}).filter(Boolean);
+    return`<tr><td>${esc(p.nome)}</td><td class="n"><b>${num(n,0)}</b></td><td class="n">${brl(val/n)}${(()=>{const G={};A.forEach(l=>{const k=r2(l.custo);G[k]=(G[k]||0)+l.resto});const K=Object.keys(G); // 1.43.2: lotes de mesmo custo juntos; um custo só = sem detalhe
+      return K.length>1?`<br><span class="muted">${K.map(k=>`${num(G[k],0)} a ${brl(+k)}`).join(" + ")}</span>`:""})()}</td><td class="n"><b>${brl(val)}</b></td></tr>`}).filter(Boolean);
   $("#estPecas").innerHTML=rows.length?`<table><tr><th>Produto</th><th class="n">Prontas</th><th class="n">Custo por peça</th><th class="n">Valor</th></tr>${rows.join("")}<tr><td><b>Total</b></td><td></td><td></td><td class="n"><b>${brl(total)}</b></td></tr></table>`
     :'<p class="muted">Nenhuma peça pronta. Para imprimir para o estoque: Orçamentos › cliente 📦 Estoque da empresa › Aprovar › Produção › 📦 Guardar no estoque.</p>'}
 function renderEstoque(){
@@ -2897,6 +2900,11 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.43.2",data:"2026-12-02",titulo:"Tempo em dias e peças prontas mais limpas",itens:[
+    {novo:"Os tempos de impressão aparecem em dias, horas e minutos (ex.: 1d 5h 54min, no lugar de 29h54).",
+     uso:"Produção, Produtos e Registrar produção."},
+    {novo:"Estoque › Peças prontas só mostra o detalhe dos lotes quando o custo por peça é diferente entre eles.",
+     uso:"Estoque › 📦 Peças prontas."}]},
   {v:"1.43.1",data:"2026-11-28",titulo:"＋ Vários produtos melhor",itens:[
     {novo:"A busca da janela ＋ Vários produtos agora filtra a lista. Os produtos que já estão no orçamento vêm marcados (✓ no orçamento) com a quantidade; desmarcar tira do orçamento. Saiu o botão ＋ Adicionar produto (um por um).",
      uso:"Orçamentos › ＋ Vários produtos › busque, marque ou mude a quantidade e toque em Pronto."}]},
