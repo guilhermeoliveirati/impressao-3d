@@ -363,16 +363,16 @@ nav .ct{display:none}
 <section class="sec" id="s-producao">
   <div class="card">
     <h2 style="margin-top:0">🏭 Fila de produção</h2>
-    <p class="muted" style="margin-top:0">Orçamento aprovado entra aqui, na ordem em que foi aprovado. Toque em <b>▶ Começar</b> quando for imprimir e em <b>✅ Concluir</b> quando ficar pronto:
-      a venda abre preenchida e, ao salvar, os gastos (filamento, energia, desgaste…) entram em Despesas.</p>
+    <p class="muted" style="margin-top:0">Pedidos de clientes (orçamento aprovado) e lotes para o estoque (<b>▶ Pôr na fila</b>), na ordem. Toque em <b>▶ Começar</b> ao imprimir.
+      Pedido de cliente: <b>✅ Concluir</b> abre a venda preenchida. Lote para o estoque: <b>✓ Terminou</b> pergunta o que a mesa gastou e guarda as peças prontas com o custo real.</p>
     <div id="prResumo" class="calc" style="margin-bottom:10px"></div>
     <div class="pgrid" id="prLista"></div>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📦 Produção para o estoque</h2>
       <button type="button" class="btn" onclick="registrarProducao()">＋ Registrar produção</button></div>
-    <p class="muted">Imprimiu peças para deixar prontas? Toque em <b>＋ Registrar produção</b>, escolha o produto (ou crie um novo ali mesmo) e copie do fatiador o que a mesa gastou.
-      O painel calcula o custo de cada peça, guarda as peças no estoque e atualiza o produto.</p>
+    <p class="muted">Para planejar, use <b>▶ Pôr na fila</b> (aqui no aviso ou no produto): o lote entra na Fila. Imprimiu sem planejar? Toque em <b>＋ Registrar produção</b> e copie do fatiador o que a mesa gastou.
+      O painel calcula o custo de cada peça e guarda as peças prontas.</p>
     <div class="infobox" id="prFalta" hidden style="margin-bottom:10px;background:#fffbeb;border-color:#fde68a"></div>
     <div id="prEstoque"></div>
   </div>
@@ -486,7 +486,7 @@ nav .ct{display:none}
   <div class="card">
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       <h2 style="margin:0">🧊 Catálogo</h2>
-      <button type="button" class="btn sm" onclick="registrarProducao()" title="Produto novo nasce na produção: informe o que a mesa gastou">＋ Produto novo (registrar produção)</button>
+      <button type="button" class="btn sm" onclick="novoProduto()" title="Ficha do produto: o que uma mesa gasta, como o fatiador mostra">＋ Produto novo</button>
       <label style="flex:1;max-width:320px">Buscar<input id="pBusca" placeholder="nome ou categoria"></label>
     </div>
     <div class="pgrid" id="pLista"></div>
@@ -785,7 +785,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.43.2";
+const VERSAO="1.44.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1364,6 +1364,9 @@ function carregarProduto(p,copia){
   rowsFil();calcProduto();scrollTo({top:0,behavior:"smooth"});
 }
 window.editarProd=id=>carregarProduto(D.produtos.find(x=>x.id===id));
+// 1.44.0: produto novo = ficha feita uma vez em Produtos (nome, foto, peças na mesa, tempo e gramas da mesa)
+window.novoProduto=()=>{limparProduto();$("#pLado").hidden=false;$("#pCancelar").textContent="✕ Cancelar";$("#pCancelarTopo").hidden=false;
+  scrollTo({top:0,behavior:"smooth"});setTimeout(()=>fP.nome.focus(),300)};
 window.duplicarProd=id=>carregarProduto(D.produtos.find(x=>x.id===id),true);
 function renderProdutos(){
   if(!fP.nome.value&&!fP.id.value)limparProduto();else{rowsFil();calcProduto()}
@@ -1380,7 +1383,7 @@ function renderProdutos(){
     ${c.un>1?`<div class="l3">🧊 Mesa com ${c.un}: custo <b>${brl(c.unit*c.un)}</b> · venda <b>${brl(pr*c.un)}</b> · lucro <b class="${l>=0?"lucro":"taxa"}">${brl(l*c.un)}</b> · ${num(c.gramas/c.un,1)} g por peça</div>`:""}
     ${detalhesProd(p)?`<div class="det">${esc(detalhesProd(p))}</div>`:""}
     <div class="l3">Margem ${pct(pr?l/pr:0)} do preço · ${vend[p.id]?`${num(vend[p.id],0)} vendidos`:"nenhum vendido"}${p.obs?` · ${esc(p.obs)}`:""}</div>
-    <div class="acts"><button class="btn sm sec2" onclick="enviarProd('${p.id}')" title="Mandar foto, detalhes e preço ao cliente">📤 Enviar</button><button class="btn sm sec2" onclick="editarProd('${p.id}')">Editar</button><button class="btn sm sec2" onclick="registrarProducao('${p.id}')" title="Registrar peças impressas para o estoque">🏭 Produzi</button><button class="btn sm sec2" onclick="duplicarProd('${p.id}')">Duplicar</button><button class="btn sm del" onclick="apagar('produtos','${p.id}')">✕</button></div></div>`}).join("")
+    <div class="acts"><button class="btn sm sec2" onclick="enviarProd('${p.id}')" title="Mandar foto, detalhes e preço ao cliente">📤 Enviar</button><button class="btn sm sec2" onclick="editarProd('${p.id}')">Editar</button><button class="btn sm sec2" onclick="porNaFila('${p.id}')" title="Planejar: o lote entra na Fila de produção">▶ Pôr na fila</button><button class="btn sm sec2" onclick="registrarProducao('${p.id}')" title="Já imprimiu: registrar as peças no estoque">🏭 Produzi</button><button class="btn sm sec2" onclick="duplicarProd('${p.id}')">Duplicar</button><button class="btn sm del" onclick="apagar('produtos','${p.id}')">✕</button></div></div>`}).join("")
     :`<p class="muted">${D.produtos.length?"Nenhum produto com esse nome.":"Nenhum produto cadastrado ainda. Preencha a calculadora acima e clique em Salvar produto."}</p>`;
 }
 $("#pBusca").oninput=renderProdutos;
@@ -1680,8 +1683,8 @@ fO.cliente.addEventListener("change",e=>{if(e.target.value==="__novo"){e.target.
 // 1.36.2: pedido para o 📦 Estoque da empresa não tem validade nem data de entrega
 const ajustaOrcEst=()=>{const est=fO.cliente.value===CLI_EST;$("#oValLbl").hidden=est;$("#oPrazoLbl").hidden=est;if(est)fO.prazo.value=""};
 // Cliente do orçamento: escolhido numa lista do cadastro; "＋ Cadastrar cliente novo…" leva à aba Clientes.
-function opcoesCli(){const sel=fO.cliente,v=sel.value;
-  sel.innerHTML='<option value="">— escolha o cliente —</option><option value="estoque">📦 Estoque da empresa (peças para deixar prontas)</option>'+D.clientes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"))
+function opcoesCli(comEst=false){const sel=fO.cliente,v=sel.value; // 1.44.0: produção para estoque vai pela Fila (▶ Pôr na fila), não pelo orçamento
+  sel.innerHTML='<option value="">— escolha o cliente —</option>'+(comEst||v===CLI_EST?'<option value="estoque">📦 Estoque da empresa (peças para deixar prontas)</option>':"")+D.clientes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"))
     .map(c=>`<option value="${c.id}">${esc(c.nome)} · ${fmtCod(c)}</option>`).join("")+'<option value="__novo">＋ Cadastrar cliente novo…</option>';
   sel.value=D.clientes.some(c=>c.id===v)||v===CLI_EST?v:""}
 /* Ida e volta para cadastrar: o orçamento fica como está; ao salvar o cliente/produto, o painel volta para ele já com o novo escolhido. */
@@ -1787,7 +1790,7 @@ function renderOrcamentos(){
 }
 $("#oFiltro").addEventListener("click",e=>{const f=e.target.dataset?.f;if(f){filtroOrc=f;renderOrcamentos()}});
 window.editarOrc=id=>{const o=D.orcamentos.find(x=>x.id===id);
-  opcoesCli();fO.id.value=o.id;fO.cliente.value=ehEstoqueOrc(o)?CLI_EST:(D.clientes.find(c=>c.id===o.clienteId)||clientePorNome(o.cliente))?.id||"";fO.data.value=o.data;fO.validade.value=o.validade||7;fO.frete.value=o.frete||0;fO.prazo.value=o.prazo||"";fO.valor.value=o.valor;fO.obs.value=o.obs||"";
+  opcoesCli(ehEstoqueOrc(o));fO.id.value=o.id;fO.cliente.value=ehEstoqueOrc(o)?CLI_EST:(D.clientes.find(c=>c.id===o.clienteId)||clientePorNome(o.cliente))?.id||"";fO.data.value=o.data;fO.validade.value=o.validade||7;fO.frete.value=o.frete||0;fO.prazo.value=o.prazo||"";fO.valor.value=o.valor;fO.obs.value=o.obs||"";
   edO.set(o.itens);valorManual=true;ajustaOrcEst();$("#oTitulo").textContent="✏️ Editando orçamento de "+o.cliente;calcOrc();scrollTo({top:0,behavior:"smooth"})};
 window.recusarOrc=id=>{D.orcamentos.find(x=>x.id===id).status="recusado";salvar();renderOrcamentos()};
 window.reabrirOrc=id=>{D.orcamentos.find(x=>x.id===id).status="aberto";filtroOrc="aberto";salvar();renderOrcamentos()};
@@ -1842,7 +1845,7 @@ window.gastosEstoque=id=>{const o=D.orcamentos.find(x=>x.id===id);if(!o)return;
     <p class="muted">Confira com o fatiador o que foi impresso de verdade (os números já vêm do produto). O painel calcula o custo de cada peça
       e guarda as peças no estoque com esse valor. Os materiais saem do estoque de materiais.</p>
     <div id="gEstItens">${(o.itens||[]).map(bloco).join("")}</div>
-    <div class="row"><button class="btn" id="gEstOk">📦 ${o.status==="estocado"?"Salvar correção":"Guardar no estoque"}</button></div>`);
+    <div class="row"><button class="btn" id="gEstOk">${o.status==="estocado"?"Salvar correção":"📦 Guardar nas peças prontas"}</button></div>`);
   const calc=()=>document.querySelectorAll("#gEstItens .gEst").forEach(div=>{const x=o.itens[div.dataset.i],p=D.produtos.find(y=>y.id===x.produtoId),g=lerGasto(div,p),cat=custoProduto(p).unit;
     div.querySelector(".gRes").innerHTML=`⏱️ ${fmtTempo(g.horas)} de impressão · custo desta produção <b>${brl(g.total)}</b> · <b>${brl(g.custoUn)} por peça</b>
       <span class="muted">(no catálogo: ${brl(cat)})</span>`});
@@ -1855,6 +1858,23 @@ window.gastosEstoque=id=>{const o=D.orcamentos.find(x=>x.id===id);if(!o)return;
    informa peças boas, tempos e materiais da mesa (do fatiador). Grava um pedido do 📦 Estoque da empresa já guardado
    (status "estocado", com x.real), então tudo o que vale para ele vale aqui: lote com custo real, materiais saem do estoque, ✏️ Corrigir gastos, ✕.
    "Usar estes números no produto" atualiza o cadastro (tempos e materiais de 1 peça = mesa ÷ peças boas). */
+/* ▶ Pôr na fila (1.44.0): lote para o estoque entra na Fila junto com os pedidos (pedido do 📦 Estoque da empresa, sem orçamento).
+   Quando a impressão terminar, ✓ Terminou abre "O que a impressão gastou" (gastosEstoque) já preenchido pela ficha do produto. */
+window.porNaFila=pid=>{const p=D.produtos.find(x=>x.id===pid);if(!p)return;const un=Math.max(1,Math.round(+p.unidades||1)),PE=pecasProntas();
+  const sug=+p.minPronto>0?Math.max(1,Math.ceil(Math.max(0,+p.minPronto-(PE[p.id]||0))/un)):1;
+  abrirModal(`<h2>▶ Pôr na fila</h2><p style="margin-top:0"><b>${esc(p.nome)}</b> <span class="muted">· ${un} peça${un>1?"s":""} por mesa · tem ${num(Math.max(0,PE[p.id]||0),0)} pronta${(PE[p.id]||0)===1?"":"s"}</span></p>
+    <form class="f" onsubmit="return false"><label>Quantas mesas?<input id="pfMesas" type="number" min="1" step="1" value="${sug}"></label>
+      <label>Peças<input id="pfPecas" type="number" min="1" step="1" value="${sug*un}"></label></form>
+    <div class="calc" id="pfRes" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" type="button" id="pfOk">▶ Pôr na fila</button></div>`);
+  const res=()=>{const q=Math.max(1,Math.round(+$("#pfPecas").value||1)),x=itemDoCatalogo(p.id,q);
+    $("#pfRes").innerHTML=`⏱️ ${fmtTempo(hImprimir(x,q))} de impressão · 🧵 ${fmtG(soma(x.mat||[],m=>m.g)*q)} · custo ≈ <b>${brl(x.custo*q)}</b> (${brl(x.custo)} por peça)`};
+  $("#pfMesas").oninput=()=>{$("#pfPecas").value=Math.max(1,Math.round(+$("#pfMesas").value||1))*un;res()};
+  $("#pfPecas").oninput=()=>{$("#pfMesas").value=Math.ceil(Math.max(1,+$("#pfPecas").value||1)/un);res()};res();
+  $("#pfOk").onclick=()=>{const q=Math.max(1,Math.round(+$("#pfPecas").value||1)),x=itemDoCatalogo(p.id,q);
+    const o={id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,validade:7,prazo:"",itens:[x],frete:0,valor:r2(x.preco*q),custo:r2(x.custo*q),obs:"lote para o estoque",
+      status:"producao",etapa:"fila",aprovadoEm:hoje(),ordem:Math.max(-1,...filaProd().map(y=>y.ordem??-1))+1,vendaId:null};
+    D.orcamentos.push(o);$("#modal").hidden=true;salvar();document.querySelector("#nav [data-s=producao]").click();status(`${q}× ${p.nome} na fila para o estoque`)}};
 let regMat=[];
 window.registrarProducao=pid=>{
   const opts=D.produtos.map(p=>`<option value="${p.id}"${p.id===pid?" selected":""}>${esc(p.nome)}</option>`).join("");
@@ -2006,7 +2026,7 @@ function renderProdEstoque(){
   {const fp=faltaPronto();$("#prFalta").hidden=!fp.length;
    $("#prFalta").innerHTML=fp.length?`<b>🔔 Precisa produzir para o estoque</b>`+fp.map(x=>`<div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
      <span>${esc(x.p.nome)} <span class="muted">· tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)} · faltam ${num(x.falta,0)}</span></span>
-     <button class="btn sm" onclick="registrarProducao('${x.p.id}')">🏭 Produzi</button></div>`).join(""):""}
+     <span class="row" style="gap:6px"><button class="btn sm" onclick="porNaFila('${x.p.id}')">▶ Pôr na fila</button><button class="btn sm sec2" onclick="registrarProducao('${x.p.id}')">🏭 Produzi</button></span></div>`).join(""):""}
   const L=estocados().slice().sort((a,b)=>(b.estocadoEm||b.data).localeCompare(a.estocadoEm||a.data)).slice(0,10);
   $("#prEstoque").innerHTML=L.length?`<div style="overflow-x:auto"><table><tr><th>Data</th><th>Produção</th><th class="n">Custo por peça</th><th class="n">Total</th><th></th></tr>`+
     L.map(o=>`<tr><td>${fmtData(o.estocadoEm||o.data)}</td><td style="white-space:normal">${(o.itens||[]).map(x=>`${num(qtdEstocada(x),0)}× ${esc(x.nome)}`).join(", ")}</td>
@@ -2038,7 +2058,7 @@ function renderProducao(){renderProdEstoque();
       <label>Sinal recebido (R$)<input type="number" step="0.01" min="0" data-o="${o.id}" data-k="sinal" value="${+o.sinal||""}" placeholder="0,00"></label>
     </div>
     <div class="acts">${et==="fila"?`<button class="btn sm" onclick="etapaProd('${o.id}','imprimindo')">▶ Começar</button>`
-        :ehEstoqueOrc(o)?`<button class="btn sm" onclick="concluirProd('${o.id}')">📦 Guardar no estoque</button>`
+        :ehEstoqueOrc(o)?`<button class="btn sm" onclick="concluirProd('${o.id}')">✓ Terminou</button>`
         :et==="imprimindo"?`<button class="btn sm" onclick="concluirProd('${o.id}')">✅ Concluir</button>`
         :`<button class="btn sm" onclick="concluirProd('${o.id}')">🧾 Lançar a venda</button>`}
       ${ehEstoqueOrc(o)?"":`<button class="btn sm sec2" onclick="avisarCli('${o.id}')">📲 Avisar cliente</button>`}
@@ -2791,7 +2811,7 @@ function renderPecasProntas(){const L=lotesPecas();let total=0;
     return`<tr><td>${esc(p.nome)}</td><td class="n"><b>${num(n,0)}</b></td><td class="n">${brl(val/n)}${(()=>{const G={};A.forEach(l=>{const k=r2(l.custo);G[k]=(G[k]||0)+l.resto});const K=Object.keys(G); // 1.43.2: lotes de mesmo custo juntos; um custo só = sem detalhe
       return K.length>1?`<br><span class="muted">${K.map(k=>`${num(G[k],0)} a ${brl(+k)}`).join(" + ")}</span>`:""})()}</td><td class="n"><b>${brl(val)}</b></td></tr>`}).filter(Boolean);
   $("#estPecas").innerHTML=rows.length?`<table><tr><th>Produto</th><th class="n">Prontas</th><th class="n">Custo por peça</th><th class="n">Valor</th></tr>${rows.join("")}<tr><td><b>Total</b></td><td></td><td></td><td class="n"><b>${brl(total)}</b></td></tr></table>`
-    :'<p class="muted">Nenhuma peça pronta. Para imprimir para o estoque: Orçamentos › cliente 📦 Estoque da empresa › Aprovar › Produção › 📦 Guardar no estoque.</p>'}
+    :'<p class="muted">Nenhuma peça pronta. Para imprimir para o estoque: Produtos › ▶ Pôr na fila (e ✓ Terminou na Fila), ou Produção › ＋ Registrar produção.</p>'}
 function renderEstoque(){
   _E=estoques();renderPecasProntas();
   // tabela única de materiais (1.26.0): filamentos (por grama) e materiais por unidade
@@ -2900,6 +2920,13 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.44.0",data:"2026-12-02",titulo:"Novo jeito de produzir",itens:[
+    {novo:"Produto novo volta a ser feito em Produtos, uma vez só: nome, foto, peças na mesa, tempo total e gramas da mesa. Já dá para orçar antes de imprimir.",
+     uso:"Produtos › ＋ Produto novo."},
+    {novo:"Produção para o estoque sem orçamento: ▶ Pôr na fila coloca um lote na Fila junto com os pedidos. Quando terminar, ✓ Terminou pergunta as peças boas e o que a mesa gastou (já preenchido) e guarda as peças prontas com o custo real.",
+     uso:"Produtos › ▶ Pôr na fila (ou no aviso 🔔 Precisa produzir) › Produção › ▶ Começar › ✓ Terminou."},
+    {novo:"O cliente 📦 Estoque da empresa saiu da lista do orçamento. As produções antigas continuam valendo. Imprimiu sem planejar? Continua o 🏭 Produzi / ＋ Registrar produção.",
+     uso:"Orçamentos só para clientes de verdade."}]},
   {v:"1.43.2",data:"2026-12-02",titulo:"Tempo em dias e peças prontas mais limpas",itens:[
     {novo:"Os tempos de impressão aparecem em dias, horas e minutos (ex.: 1d 5h 54min, no lugar de 29h54).",
      uso:"Produção, Produtos e Registrar produção."},
@@ -3260,11 +3287,12 @@ const PASSOS=[
     <li><b>Impressoras</b>: potência, quanto pagou e vida útil.</li>
     <li>Na aba <b>Estoque</b>: cada material, por grama (filamento, com cor e <b>marca</b>) ou por unidade (argola, ímã…), com o preço e quanto você tem.</li>
     <li><b>Divisão do dinheiro</b>: quem compra o material, os sócios e os % para guardar, reinvestir e sócios.</li></ol>`},
-  {ico:"🧊",titulo:"2. Cadastre seus produtos pela produção",aba:"producao",texto:`<p>Na aba <b>Fila</b>, toque em <b>＋ Registrar produção</b> (ou em Produtos › <b>＋ Produto novo</b>):</p><ol>
-    <li>Escolha <b>＋ Produto novo</b>, digite o <b>nome</b> e, se quiser, a <b>foto</b>.</li>
-    <li>Copie do fatiador o <b>tempo total</b> e os <b>gramas da mesa inteira</b> de cada filamento.</li>
-    <li>Diga quantas <b>peças saíram boas</b>.</li></ol>
-    <p>O painel mostra o <b>custo por peça</b>, o <b>preço sugerido</b> e o lucro, cria o produto e guarda as peças prontas. Toque em <b>📦 Guardar no estoque</b>.</p>`},
+  {ico:"🧊",titulo:"2. Cadastre seus produtos",aba:"produtos",texto:`<p>Na aba <b>Produtos</b>, toque em <b>＋ Produto novo</b> e faça a ficha uma vez:</p><ol>
+    <li>O <b>nome</b>, a <b>foto</b> e quantas <b>peças cabem na mesa</b>.</li>
+    <li>Copie do fatiador o <b>tempo total</b> e os <b>gramas da mesa inteira</b> de cada filamento.</li></ol>
+    <p>O painel mostra o <b>custo por peça</b>, o <b>preço sugerido</b> e o lucro.</p>
+    <p>Para deixar peças prontas: <b>▶ Pôr na fila</b> no produto; quando a impressão terminar, <b>✓ Terminou</b> na Fila (confira as peças boas e o que gastou).
+      Imprimiu sem planejar? <b>🏭 Produzi</b>.</p>`},
   {ico:"📝",titulo:"3. Faça orçamentos",aba:"orcamentos",texto:`<p>Na aba <b>Orçamentos</b>, escolha o <b>cliente</b> e os <b>produtos</b> na lista, coloque a quantidade e toque em <b>Salvar orçamento</b>.</p>
     <p>Cliente ou produto ainda não cadastrado? Toque em <b>＋ Novo</b> / <b>＋ Cadastrar produto novo</b>: o painel abre o cadastro e, ao salvar, volta para o orçamento.</p>
     <p>Toque em <b>📤 Enviar</b> para mandar ao cliente pelo WhatsApp.</p>
