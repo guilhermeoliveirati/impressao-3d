@@ -165,6 +165,13 @@ table.resumo tr.final td{font-size:1.286rem;font-weight:700;border-top:2px solid
 .item .filsel{grid-column:1/-1}
 .pcard img.foto{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;cursor:zoom-in;background:#f1f5f9}
 .fotoBox{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.fatRes{margin-top:8px;border:1px solid #cbd5e1;border-radius:12px;padding:10px;background:#f8fafc}
+.fatRes:empty{display:none}
+.fatPl{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #eef2f7}
+.fatPl img{width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;flex:none}
+.fatCor{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.fatCor select{flex:1;min-width:160px}
+.fatSw{width:22px;height:22px;border-radius:50%;border:1px solid #94a3b8;flex:none}
 .fotoBox img{width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--brd)}
 .pcard .det{font-size:.82rem}
 .destinos{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:6px}
@@ -447,6 +454,7 @@ nav .ct{display:none}
         <label style="grid-column:span 2">Nome do produto<input name="nome" required placeholder="ex.: Chaveiro personalizado"></label>
         <label>Categoria<input name="categoria" list="dlCats" placeholder="ex.: Chaveiros"></label>
         <label hidden>Impressora<select name="impressoraId" id="pImp"></select></label><!-- 1.33.0: sempre a Bambu Lab A1 (a primeira de Config) -->
+        <div style="grid-column:1/-1" id="pFat"></div>
         <label title="Do fatiador: “Tempo total” da mesa inteira (todas as peças da impressão)">⏱️ Tempo total (fatiador)<input name="tempoTotal" placeholder="ex.: 21h23m" autocomplete="off"></label>
         <label title="Quantas peças saem de uma impressão (mesa cheia)">Peças por impressão<input name="unidades" type="number" step="1" min="1" value="1"></label>
         <label title="Preparar o arquivo, tirar da mesa, lixar, pintar, montar… (tempo total da impressão). Aceita 30s, 5m, 1h30m ou só minutos">✋ Trabalho manual<input name="maoMin" placeholder="ex.: 45s, 5m, 1h30m" autocomplete="off"></label>
@@ -785,7 +793,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.44.0";
+const VERSAO="1.45.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1234,6 +1242,9 @@ $("#pFil").addEventListener("input",atualizaFil);
 $("#pFil").addEventListener("change",atualizaFil);
 $("#pFil").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;prodFil.splice(+i,1);rowsFil();calcProduto()});
 $("#pAddFil").onclick=()=>{prodFil.push({id:"",q:0});rowsFil();calcProduto()};
+fatiador($("#pFat"),({min,mat,foto})=>{fP.tempoTotal.value=fmtHMS(min);
+  prodFil=[...mat.map(m=>({id:m.id,q:m.g})),...prodFil.filter(x=>insumoDe(x.id))];rowsFil();
+  if(foto){prodFoto=foto;mostrarFoto()}calcProduto();fP.unidades.focus()},true);
 const vazioNull=v=>v===""||v==null?null:+v;
 /* Tempo de impressão: um campo só, em horas ou em minutos (o dados.json continua com "horas" e "minutos"). */
 /* Tempos do fatiador (1.22.0): aceita "8m9s", "1h20m", "6m17s + 38s", "8:09" (min:s), "1:08:09" (h:min:s) ou só número (minutos).
@@ -1840,7 +1851,7 @@ window.gastosEstoque=id=>{const o=D.orcamentos.find(x=>x.id===id);if(!o)return;
         <label ${lb}>Trabalho manual<input data-k="mao" value="${mao?fmtHMS(mao):""}" placeholder="ex.: 10m"></label>
         ${mats.map(m=>`<label ${lb}>${esc(nomeFil(filamentoDe(m.f)))} (g, mesa)<input data-k="g" data-f="${m.f}" type="number" min="0" step="any" value="${m.g}"></label>`).join("")}
         ${ins.map(m=>`<label ${lb}>🔩 ${esc(insumoDe(m.i)?.nome||"material")} (un)<input data-k="u" data-u="${m.i}" type="number" min="0" step="1" value="${m.q}"></label>`).join("")}
-      </form><div class="calc gRes" style="margin-top:8px"></div></div>`};
+      </form><div class="gFat" style="margin-top:6px"></div><div class="calc gRes" style="margin-top:8px"></div></div>`};
   abrirModal(`<h2>📦 O que a impressão gastou</h2>
     <p class="muted">Confira com o fatiador o que foi impresso de verdade (os números já vêm do produto). O painel calcula o custo de cada peça
       e guarda as peças no estoque com esse valor. Os materiais saem do estoque de materiais.</p>
@@ -1850,6 +1861,15 @@ window.gastosEstoque=id=>{const o=D.orcamentos.find(x=>x.id===id);if(!o)return;
     div.querySelector(".gRes").innerHTML=`⏱️ ${fmtTempo(g.horas)} de impressão · custo desta produção <b>${brl(g.total)}</b> · <b>${brl(g.custoUn)} por peça</b>
       <span class="muted">(no catálogo: ${brl(cat)})</span>`});
   $("#gEstItens").addEventListener("input",calc);calc();
+  document.querySelectorAll("#gEstItens .gEst").forEach(div=>{const box=div.querySelector(".gFat");if(!box)return;
+    fatiador(box,({min,mat})=>{const fm=div.querySelector("form");fm.querySelector('[data-k="tot"]').value=fmtHMS(min);
+      fm.querySelectorAll('[data-k="g"]').forEach(i=>i.value=0);
+      mat.forEach(m=>{let i=fm.querySelector(`[data-k="g"][data-f="${m.id}"]`);
+        if(!i){const l=document.createElement("label");l.setAttribute("style","display:flex;flex-direction:column;gap:4px");
+          l.innerHTML=`${esc(nomeFil(filamentoDe(m.id)))} (g, mesa)<input data-k="g" data-f="${m.id}" type="number" min="0" step="any">`;
+          const u=fm.querySelector('[data-k="u"]');fm.insertBefore(l,u?u.closest("label"):null);i=l.querySelector("input")}
+        i.value=m.g});
+      calc();fm.querySelector('[data-k="qtd"]').focus()})});
   $("#gEstOk").onclick=()=>{document.querySelectorAll("#gEstItens .gEst").forEach(div=>{const x=o.itens[div.dataset.i],p=D.produtos.find(y=>y.id===x.produtoId);
       const g=lerGasto(div,p);delete g.total;delete g.horas;x.real=g;x.custo=g.custoUn});
     const novo=o.status!=="estocado";o.status="estocado";o.estocadoEm??=hoje();delete o.etapa;$("#modal").hidden=true;salvar();render();
@@ -1875,6 +1895,77 @@ window.porNaFila=pid=>{const p=D.produtos.find(x=>x.id===pid);if(!p)return;const
     const o={id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,validade:7,prazo:"",itens:[x],frete:0,valor:r2(x.preco*q),custo:r2(x.custo*q),obs:"lote para o estoque",
       status:"producao",etapa:"fila",aprovadoEm:hoje(),ordem:Math.max(-1,...filaProd().map(y=>y.ordem??-1))+1,vendaId:null};
     D.orcamentos.push(o);$("#modal").hidden=true;salvar();document.querySelector("#nav [data-s=producao]").click();status(`${q}× ${p.nome} na fila para o estoque`)}};
+/* 📂 Ler arquivo do fatiador (1.45.0): Bambu Studio / Orca › "Exportar todo o arquivo fatiado" (.gcode.3mf, todas as placas).
+   O .3mf é um ZIP; Metadata/slice_info.config tem cada placa com o tempo (prediction, s) e os gramas por cor (filament used_g).
+   Lido no próprio aparelho (nada é enviado). A quantidade de peças quem diz é o usuário. */
+async function lerZip(arq){const b=new Uint8Array(await arq.arrayBuffer()),dv=new DataView(b.buffer),td=new TextDecoder();
+  let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error("Este arquivo não é um .3mf do fatiador.");
+  let n=dv.getUint16(e+10,true),q=dv.getUint32(e+16,true);const ent={};
+  for(let k=0;k<n&&dv.getUint32(q,true)===0x02014b50;k++){const nl=dv.getUint16(q+28,true);
+    ent[td.decode(b.subarray(q+46,q+46+nl))]={met:dv.getUint16(q+10,true),cs:dv.getUint32(q+20,true),off:dv.getUint32(q+42,true)};
+    q+=46+nl+dv.getUint16(q+30,true)+dv.getUint16(q+32,true)}
+  const ler=async nome=>{const x=ent[nome];if(!x)return null;const ini=x.off+30+dv.getUint16(x.off+26,true)+dv.getUint16(x.off+28,true),d=b.subarray(ini,ini+x.cs);
+    if(x.met===0)return d;if(x.met!==8)throw new Error("Não consegui abrir este arquivo (compressão diferente).");
+    return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer())};
+  return{ler}}
+async function lerFatiadorArq(arq){
+  if(typeof DecompressionStream==="undefined")throw new Error("Este navegador não abre o arquivo do fatiador. Atualize o Chrome.");
+  const z=await lerZip(arq),x=await z.ler("Metadata/slice_info.config");
+  if(!x)throw new Error("Este arquivo não tem placas fatiadas. No Bambu Studio: Fatiar todas as placas e Exportar › Exportar todo o arquivo fatiado (.gcode.3mf).");
+  const doc=new DOMParser().parseFromString(new TextDecoder().decode(x),"text/xml");
+  const placas=[...doc.querySelectorAll("plate")].map(pl=>{const m=k=>pl.querySelector(`metadata[key="${k}"]`)?.getAttribute("value");
+    const nomes=[...new Set([...pl.querySelectorAll("object")].map(o=>(o.getAttribute("name")||"").replace(/\.(stl|3mf|obj|step|stp)$/i,"")))].filter(Boolean);
+    return{n:+m("index")||0,seg:+m("prediction")||0,peso:+m("weight")||0,nomes,
+      fil:[...pl.querySelectorAll("filament")].map(f=>({cor:(f.getAttribute("color")||"#999999").slice(0,7).toUpperCase(),g:+f.getAttribute("used_g")||0,tipo:f.getAttribute("type")||""})).filter(f=>f.g>0)}})
+    .filter(p=>p.seg>0||p.fil.length);
+  if(!placas.length)throw new Error("Nenhuma placa fatiada no arquivo. Fatie todas as placas antes de exportar.");
+  for(const p of placas){const im=await z.ler(`Metadata/plate_${p.n}.png`);if(im)p.img=new Blob([im],{type:"image/png"})}
+  return placas}
+// filamento cadastrado com a cor mais parecida (ou o que o usuário escolheu da última vez para essa cor)
+const rgbDe=h=>{h=String(h||"").replace("#","");return h.length>=6?[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)):[153,153,153]};
+const filDaCor=hex=>{const lem=(LS.get("corMat")||{})[hex];if(lem&&filamentoDe(lem))return lem;
+  const a=rgbDe(hex);let melhor="",d0=1e9;D.filamentos.forEach(f=>{const b=rgbDe(corDe(f)),d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<d0){d0=d;melhor=f.id}});return melhor};
+/* Monta o botão e a conferência dentro de "box". aplicar({min, mat:[{id,g}], foto}) recebe os números das placas marcadas. */
+function fatiador(box,aplicar,comFoto){
+  box.innerHTML=`<label class="btn sm sec2" style="cursor:pointer">📂 Ler arquivo do fatiador (.gcode.3mf)<input type="file" accept=".3mf" hidden></label>
+    <span class="muted" style="font-size:.85rem"> preenche tempo e gramas; as peças você informa</span><div class="fatRes"></div>`;
+  const res=box.querySelector(".fatRes");let placas=[],urls=[];
+  const limpa=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[];res.innerHTML=""};
+  const marcadas=()=>placas.filter((p,i)=>res.querySelector(`[data-fpl="${i}"]`)?.checked);
+  const gg=g=>num(g,2)+" g",conta=()=>{const L=marcadas(),cores={};L.forEach(p=>p.fil.forEach(f=>{cores[f.cor]=(cores[f.cor]||0)+f.g}));
+    const ant={};res.querySelectorAll("[data-fcor]").forEach(s=>ant[s.dataset.fcor]=s.value);
+    res.querySelector(".fatTot").innerHTML=`⏱️ Tempo total <b>${fmtHMS(soma(L,p=>p.seg)/60)}</b> · 🧵 Filamento total <b>${gg(soma(L,p=>p.peso)||soma(Object.values(cores),g=>g))}</b>`+
+      (L.length?"":` <span class="taxa">marque pelo menos uma placa</span>`);
+    res.querySelector(".fatCores").innerHTML=Object.entries(cores).map(([c,g])=>{const sel=ant[c]??filDaCor(c);return`<div class="fatCor"><span class="fatSw" style="background:${c}" title="${c}"></span>
+      <b style="min-width:70px">${gg(g)}</b><select data-fcor="${c}" aria-label="Filamento da cor ${c}">${sel?"":'<option value="" selected>⚠️ escolha o filamento</option>'}${
+      D.filamentos.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${esc(nomeFil(f))}</option>`).join("")}</select></div>`}).join("")};
+  box.querySelector("input[type=file]").onchange=async e=>{const a=e.target.files[0];e.target.value="";if(!a)return;limpa();
+    res.innerHTML='<span class="muted">lendo o arquivo…</span>';
+    try{placas=await lerFatiadorArq(a)}catch(er){res.innerHTML="";return avisar(er.message)}
+    placas.forEach(p=>{if(p.img){p.url=URL.createObjectURL(p.img);urls.push(p.url)}});
+    res.innerHTML=`<b>📂 ${esc(a.name)}</b> <span class="muted">· ${placas.length} placa${placas.length>1?"s":""}</span>
+      ${placas.map((p,i)=>`<label class="fatPl"><input type="checkbox" data-fpl="${i}" checked style="width:20px;height:20px;min-height:0;flex:none">
+        ${p.url?`<img src="${p.url}" alt="">`:""}<span style="flex:1;min-width:0">Placa ${p.n} · ${fmtHMS(p.seg/60)} · ${gg(p.peso)}${p.nomes.length?`<br><small class="muted">${esc(p.nomes.join(", "))}</small>`:""}</span></label>`).join("")}
+      <p class="fatTot" style="margin:8px 0 4px"></p>
+      <div class="fatCores"></div>
+      ${comFoto&&placas.some(p=>p.img)?`<label class="fatPl" style="border:0"><input type="checkbox" data-ffoto style="width:20px;height:20px;min-height:0;flex:none"> Usar a imagem da placa como foto do produto</label>`:""}
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-fok>✓ Usar estes números</button><button type="button" class="btn sm sec2" data-fno>Cancelar</button></div>`;
+    conta()};
+  res.addEventListener("change",e=>{e.stopPropagation();if(e.target.dataset.fpl!=null)conta()});
+  res.addEventListener("input",e=>e.stopPropagation());
+  res.addEventListener("click",async e=>{
+    if(e.target.dataset.fno!=null)return limpa();
+    if(e.target.dataset.fok==null)return;
+    const L=marcadas();if(!L.length)return avisar("Marque pelo menos uma placa.");
+    const sels=[...res.querySelectorAll("[data-fcor]")];if(sels.some(s=>!s.value))return avisar("Escolha o filamento de cada cor.");
+    const lem=LS.get("corMat")||{},porId={};
+    sels.forEach(s=>{lem[s.dataset.fcor]=s.value;const g=soma(L,p=>soma(p.fil.filter(f=>f.cor===s.dataset.fcor),f=>f.g));porId[s.value]=r2((porId[s.value]||0)+g)});
+    LS.set("corMat",lem);
+    let foto=null;const pf=L.find(p=>p.img);
+    if(res.querySelector("[data-ffoto]")?.checked&&pf)try{foto=await reduzirFoto(pf.img)}catch{}
+    aplicar({min:soma(L,p=>p.seg)/60,mat:Object.entries(porId).map(([id,g])=>({id,g})),foto});
+    limpa();status("números do fatiador preenchidos: confira as peças")})}
 let regMat=[];
 window.registrarProducao=pid=>{
   const opts=D.produtos.map(p=>`<option value="${p.id}"${p.id===pid?" selected":""}>${esc(p.nome)}</option>`).join("");
@@ -1885,6 +1976,7 @@ window.registrarProducao=pid=>{
       <label ${lb}>Produto<select id="rgProd"><option value="__novo"${pid?"":" selected"}>＋ Produto novo</option>${opts}</select></label>
       <label ${lb} id="rgNomeL">Nome do produto novo<input id="rgNome" placeholder="ex.: Mini Jesus"></label>
       <label ${lb} id="rgCatL">Categoria<input id="rgCat" list="dlCats" placeholder="ex.: Religioso"></label>
+      <div style="grid-column:1/-1" id="rgFat"></div>
       <label ${lb}>Data<input id="rgData" type="date" value="${hoje()}"></label>
       <label ${lb}>Peças que saíram boas<input data-k="qtd" type="number" min="1" step="1" value="1"></label>
       <label ${lb}>Tempo total (mesa inteira)<input data-k="tot" placeholder="ex.: 21h23m"></label>
@@ -1928,6 +2020,9 @@ window.registrarProducao=pid=>{
   $("#rgMat").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;regMat.splice(+i,1);linhas();calc()});
   $("#rgAddMat").onclick=()=>{regMat.push({id:"",q:0});linhas();calc()};
   preencher();
+  fatiador($("#rgFat"),({min,mat,foto})=>{f("tot").value=fmtHMS(min);
+    regMat=[...mat.map(m=>({id:m.id,q:m.g})),...regMat.filter(x=>insumoDe(x.id))];linhas();
+    if(foto){regFoto=foto;fotoPrev()}calc();f("qtd").focus()},true);
   $("#rgOk").onclick=()=>{let p=prodSel();const{g}=ler(),preco=$("#rgPreco").value===""?null:r2($("#rgPreco").value),data=$("#rgData").value||hoje();
     if(!p&&!$("#rgNome").value.trim())return avisar("Escreva o nome do produto novo.");
     if(regMat.some(x=>+x.q>0&&!medidaDe(x.id)))return avisar("Escolha o material de cada linha.");
@@ -2920,6 +3015,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.45.0",data:"2026-12-02",titulo:"📂 Ler o arquivo do fatiador",itens:[
+    {novo:"O painel lê o arquivo do Bambu Studio com todas as placas fatiadas e preenche sozinho o tempo total e os gramas de cada cor. Mostra cada placa (com a imagem) para você marcar quais entram, e sugere o filamento cadastrado com a cor mais parecida (lembra a sua escolha da próxima vez). A quantidade de peças continua sendo você quem informa.",
+     uso:"No Bambu Studio: Fatiar todas as placas › Exportar › Exportar todo o arquivo fatiado (.gcode.3mf). No painel: 📂 Ler arquivo do fatiador em Produtos › ＋ Produto novo / Editar, em 🏭 Produzi e em ✓ Terminou; confira as cores e toque em ✓ Usar estes números."}]},
   {v:"1.44.0",data:"2026-12-02",titulo:"Novo jeito de produzir",itens:[
     {novo:"Produto novo volta a ser feito em Produtos, uma vez só: nome, foto, peças na mesa, tempo total e gramas da mesa. Já dá para orçar antes de imprimir.",
      uso:"Produtos › ＋ Produto novo."},
