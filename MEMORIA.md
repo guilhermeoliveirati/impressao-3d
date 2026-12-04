@@ -331,6 +331,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   na Fila o lote tem ✓ Terminou (→ `gastosEstoque`, já preenchido pela ficha); 📦 Estoque da empresa saiu da lista de clientes do orçamento (`opcoesCli(comEst)` só ao editar um antigo); 🏭 Produzi / ＋ Registrar produção continuam para o que foi impresso sem planejar; PASSOS 2 refeito.
 - 1.45.0: 📂 Ler arquivo do fatiador (`fatiador(box,aplicar,comFoto)`, `lerFatiadorArq`, `lerZip` com `DecompressionStream`): .gcode.3mf com todas as placas (Bambu: Exportar todo o arquivo fatiado); `Metadata/slice_info.config` dá por placa `prediction` (s), `weight` e `filament used_g` por cor; marca placas, cor → filamento (`filDaCor`, mais parecido ou o lembrado em `p3d.corMat`), imagem `plate_N.png` como foto opcional. Em Produtos (`#pFat`), Registrar produção (`#rgFat`) e ✓ Terminou (`.gFat`). Peças por mesa o dono digita.
 - 1.45.1: linha nova de material no produto mostrava “g” para material por unidade (o `input` do select trocava o id antes do `change`); `atualizaFil` redesenha sempre no `change`. O custo já era por unidade.
+- 2026-12-03: no dados.json, cliente Safira (c252) passou de #013 para #014 e `proximoCliente` = 15 (o #013 fica sem uso, pedido do dono); cópia em `backup/`.
 - Expurgo por mesa (troca de cor): ainda não calculado à parte; falta um arquivo multicolorido de exemplo para conferir (o `used_g` do fatiador já inclui o expurgo de cada cor).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
