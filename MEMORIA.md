@@ -241,7 +241,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-02, versão 1.45.0)
+## Estado atual (2026-12-03, versão 1.45.1)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -330,6 +330,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.44.0 (novo jeito de produzir, aprovado pelo dono): ＋ Produto novo em Produtos (`novoProduto`, ficha uma vez); ▶ Pôr na fila (`porNaFila`: pedido do Estoque da empresa direto em `producao`/`fila`, sem orçamento, obs "lote para o estoque");
   na Fila o lote tem ✓ Terminou (→ `gastosEstoque`, já preenchido pela ficha); 📦 Estoque da empresa saiu da lista de clientes do orçamento (`opcoesCli(comEst)` só ao editar um antigo); 🏭 Produzi / ＋ Registrar produção continuam para o que foi impresso sem planejar; PASSOS 2 refeito.
 - 1.45.0: 📂 Ler arquivo do fatiador (`fatiador(box,aplicar,comFoto)`, `lerFatiadorArq`, `lerZip` com `DecompressionStream`): .gcode.3mf com todas as placas (Bambu: Exportar todo o arquivo fatiado); `Metadata/slice_info.config` dá por placa `prediction` (s), `weight` e `filament used_g` por cor; marca placas, cor → filamento (`filDaCor`, mais parecido ou o lembrado em `p3d.corMat`), imagem `plate_N.png` como foto opcional. Em Produtos (`#pFat`), Registrar produção (`#rgFat`) e ✓ Terminou (`.gFat`). Peças por mesa o dono digita.
+- 1.45.1: linha nova de material no produto mostrava “g” para material por unidade (o `input` do select trocava o id antes do `change`); `atualizaFil` redesenha sempre no `change`. O custo já era por unidade.
 - Expurgo por mesa (troca de cor): ainda não calculado à parte; falta um arquivo multicolorido de exemplo para conferir (o `used_g` do fatiador já inclui o expurgo de cada cor).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
@@ -408,3 +409,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.43.2 | 2026-12-02 | Tempos em dias, horas e minutos; Peças prontas sem detalhe de lotes quando o custo é o mesmo |
 | 1.44.0 | 2026-12-02 | Novo jeito de produzir: produto novo em Produtos; ▶ Pôr na fila (lote para estoque na Fila) e ✓ Terminou; Estoque da empresa sai do orçamento |
 | 1.45.0 | 2026-12-02 | 📂 Ler o arquivo do fatiador (.gcode.3mf com todas as placas): tempo e gramas por cor preenchidos em Produtos, Produzi e Terminou |
+| 1.45.1 | 2026-12-03 | Correção: material por unidade (NFC, ímã…) numa linha nova do produto mostrava “g”; agora mostra “un” |

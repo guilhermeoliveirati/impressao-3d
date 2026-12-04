@@ -793,7 +793,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.45.0";
+const VERSAO="1.45.1";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1237,7 +1237,7 @@ function rowsFil(){
     ${prodFil.length>1?`<button type="button" class="btn sm del" data-rm="${i}" title="Tirar este material">✕</button>`:""}</div>`}).join("");
 }
 const atualizaFil=e=>{const el=e.target;if(el.dataset.k==null)return;const x=prodFil[el.dataset.i];
-  if(el.dataset.k==="q")x.q=+el.value||0;else{const antes=medidaDe(x.id);x.id=el.value;if(e.type==="change"&&medidaDe(x.id)!==antes)rowsFil()}calcProduto()};
+  if(el.dataset.k==="q")x.q=+el.value||0;else{x.id=el.value;if(e.type==="change")rowsFil()}calcProduto()}; // 1.45.1: o "input" já trocava o id antes do "change", e a unidade (g/un) não se atualizava
 $("#pFil").addEventListener("input",atualizaFil);
 $("#pFil").addEventListener("change",atualizaFil);
 $("#pFil").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;prodFil.splice(+i,1);rowsFil();calcProduto()});
@@ -3015,6 +3015,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.45.1",data:"2026-12-03",titulo:"Material por unidade no produto",itens:[
+    {novo:"Ao escolher um material por unidade (NFC, ímã, embalagem…) numa linha nova do produto, a linha mostrava “g”. Agora mostra “un” na hora. O custo já era calculado por unidade.",
+     uso:"Produtos › ＋ Outro material › escolha o material: a unidade aparece ao lado da quantidade."}]},
   {v:"1.45.0",data:"2026-12-02",titulo:"📂 Ler o arquivo do fatiador",itens:[
     {novo:"O painel lê o arquivo do Bambu Studio com todas as placas fatiadas e preenche sozinho o tempo total e os gramas de cada cor. Mostra cada placa (com a imagem) para você marcar quais entram, e sugere o filamento cadastrado com a cor mais parecida (lembra a sua escolha da próxima vez). A quantidade de peças continua sendo você quem informa.",
      uso:"No Bambu Studio: Fatiar todas as placas › Exportar › Exportar todo o arquivo fatiado (.gcode.3mf). No painel: 📂 Ler arquivo do fatiador em Produtos › ＋ Produto novo / Editar, em 🏭 Produzi e em ✓ Terminou; confira as cores e toque em ✓ Usar estes números."}]},
