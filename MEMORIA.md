@@ -241,7 +241,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-06, versão 1.46.2)
+## Estado atual (2026-12-06, versão 1.46.3)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -339,6 +339,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Exemplo real (pokébola): 1 peça 3h45m40s/86,26 g; mesa de 3 9h51m49s/258,41 g → R$ 14,43 cada sozinha × R$ 13,80 na mesa.
 - 1.46.1: preço do item no orçamento/venda pela quantidade (`precoQtd`: preço fixo do produto, ou o sugerido para o custo `custoItemProd(p,q)`); ao mudar a Qtd só troca se o preço ainda é o automático (`precoAuto`), o digitado fica. Pokébola: 1 = R$ 45,90, 2 = R$ 36,90, 3 = R$ 33,90.
 - 1.46.2: lista de produtos do orçamento e do ＋ Vários produtos sem o preço (depende da quantidade).
+- 1.46.3: `precoQtd` acima da mesa cheia = no máximo o sugerido da mesa cheia (`sugQtd(p,N)`), regra do dono: mais peças nunca ficam mais caras; o custo do item continua o real.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -420,3 +421,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.46.0 | 2026-12-06 | Arquivo de 1 peça sozinha no produto: orçamento com menos peças que a mesa usa o custo e o tempo reais (mesas cheias + uma menor com o resto); marcas 📂 arquivo e 📂 1 peça no catálogo |
 | 1.46.1 | 2026-12-06 | Orçamento: preço sugerido acompanha a quantidade (1 peça sozinha custa mais); preço digitado à mão continua |
 | 1.46.2 | 2026-12-06 | Lista de produtos do orçamento sem o preço (o preço depende da quantidade) |
+| 1.46.3 | 2026-12-06 | Orçamento: com mais peças que a mesa cheia o preço de cada fica no da mesa cheia (não sobe) |

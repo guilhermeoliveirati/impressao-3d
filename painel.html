@@ -794,7 +794,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.46.2";
+const VERSAO="1.46.3";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1447,7 +1447,7 @@ function editorItens(box,aoMudar,catalogo=false){
     return t+avisoPreco(x)};
   // preço abaixo do sugerido para o custo com este filamento (1.16.0)
   const avisoPreco=x=>{const p=x.produtoId&&D.produtos.find(y=>y.id===x.produtoId);if(!p||!(+x.custo>0))return"";
-    const sug=r2(arredondar(x.custo*(1+margemDe(p)/100)));
+    const sug=p.precoVenda==null&&+x.qtd>0?precoQtd(p,+x.qtd):r2(arredondar(x.custo*(1+margemDe(p)/100))); // 1.46.3: o mesmo sugerido do preço automático
     return +x.preco<sug-0.009?` · ⚠️ abaixo do preço sugerido de ${brl(sug)} (lucro hoje ${brl(x.preco-x.custo)} por peça)`
       :+x.preco>sug+0.009?` · ✅ acima do preço sugerido de ${brl(sug)} (lucro hoje ${brl(x.preco-x.custo)} por peça, ${brl(x.preco-sug)} a mais)`:""}; // 1.42.0
   // produto do item com o filamento escolhido nele
@@ -2866,7 +2866,9 @@ function restoUm(p,c,r){const N=c.un,u=p.um,k=(r-1)/(N-1),gN={},g1={};
 const temUm=(p,c)=>c.un>1&&+p.um?.min>0;
 /* 1.46.1: preço do item pela quantidade. Produto com preço fixo: o fixo. Com o sugerido: o sugerido para o custo daquela quantidade
    (com o arquivo de 1 peça, 1 peça custa mais que na mesa cheia). precoAuto: o preço do item ainda é o automático (não foi mudado à mão). */
-const precoQtd=(p,q)=>p.precoVenda!=null?p.precoVenda:r2(arredondar(custoItemProd(p,q).unit*(1+margemDe(p)/100)));
+const sugQtd=(p,q)=>r2(arredondar(custoItemProd(p,q).unit*(1+margemDe(p)/100)));
+// 1.46.3 (regra do dono): da mesa cheia para cima o preço de cada peça nunca sobe — fica no máximo o da mesa cheia (a peça que sobra sai da margem)
+const precoQtd=(p,q)=>{if(p.precoVenda!=null)return p.precoVenda;const N=Math.max(1,Math.round(+p.unidades||1)),s=sugQtd(p,q);return q>N?Math.min(s,sugQtd(p,N)):s};
 const precoAuto=(x,p,qAnt)=>[precoDe(p),precoQtd(p,qAnt)].some(v=>Math.abs((+x.preco||0)-v)<0.009);
 function custoQtd(p,qtd,pk=precoKgDe){const c=custoProduto(p,pk),q=Math.max(1,Math.round(+qtd||1));if(!temUm(p,c))return c;
   const r=q%c.un;if(!r)return{...c,horasQ:q/c.un*c.horas};
@@ -3053,6 +3055,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.46.3",data:"2026-12-06",titulo:"Mais peças que a mesa não ficam mais caras",itens:[
+    {novo:"No orçamento, pedido com mais peças que a mesa cheia (ex.: 4 Pokébolas numa mesa de 3) usa o preço da mesa cheia, em vez de subir por causa da peça que sai sozinha. O custo continua o real e o aviso mostra o lucro.",
+     uso:"Orçamentos: coloque a Qtd; de 3 Pokébolas para cima o preço sugerido fica em R$ 33,90 cada."}]},
   {v:"1.46.2",data:"2026-12-06",titulo:"Lista de produtos do orçamento sem preço",itens:[
     {novo:"A lista de produtos do orçamento (e a do ＋ Vários produtos) mostra só o nome: o preço depende da quantidade e aparece no campo Preço un.",
      uso:"Orçamentos: escolha o produto, coloque a Qtd e veja o preço ao lado."}]},
