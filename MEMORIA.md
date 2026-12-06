@@ -78,7 +78,7 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
   "orcamentos": [ { "id", "data", "cliente", "validade" /* dias */, "itens": [ …iguais aos da venda… ], "frete", "valor", "custo", "obs",
                     "status": "aberto" | "producao" | "aprovado" /* vendido */ | "estocado" /* 📦 guardado nas peças prontas, estocadoEm (1.34.0) */ | "recusado", "vendaId": null, "clienteId",
                     "etapa": "fila" | "imprimindo" | "pronto" /* só em producao */, "aprovadoEm": "AAAA-MM-DD",
-                    "ordem" /* posição na fila */, "prazo": "AAAA-MM-DD" /* entregar até */, "sinal" /* R$ já recebido */ } ],
+                    "ordem" /* posição na fila */, "prazo": "AAAA-MM-DD" /* entregar até */, "sinal" /* R$ já recebido */, "inicio" /* ISO: ▶ Começar (1.47.0) */ } ],
                     // item de pedido guardado no estoque (1.37.0): "real": { qtd /* peças boas */, prepMin, modeloMin /* mesa */, maoMin, mat: [{f,g /* total */}], ins: [{i,q}], custoUn, partes }   // item pode ter "detalhe" (peça sob medida)
   "produtos": [ { "id", "nome", "categoria", "impressoraId", "horas", "minutos", "unidades", "maoMin", "extras",
                   "falhaPct": null, "margemPct": null, "precoVenda": null,   // null = usa o padrão de Config / o preço sugerido
@@ -241,7 +241,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-06, versão 1.46.3)
+## Estado atual (2026-12-06, versão 1.47.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -340,6 +340,10 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.46.1: preço do item no orçamento/venda pela quantidade (`precoQtd`: preço fixo do produto, ou o sugerido para o custo `custoItemProd(p,q)`); ao mudar a Qtd só troca se o preço ainda é o automático (`precoAuto`), o digitado fica. Pokébola: 1 = R$ 45,90, 2 = R$ 36,90, 3 = R$ 33,90.
 - 1.46.2: lista de produtos do orçamento e do ＋ Vários produtos sem o preço (depende da quantidade).
 - 1.46.3: `precoQtd` acima da mesa cheia = no máximo o sugerido da mesa cheia (`sugQtd(p,N)`), regra do dono: mais peças nunca ficam mais caras; o custo do item continua o real.
+- 1.47.0 (UI/UX pedida pelo dono): Geral › 📋 Hoje (`renderHoje`: atrasados, entregar hoje/amanhã, prontos sem venda, a receber, orçamento vencendo, produzir, material acabando, impressora ocupada até; `#gAlerta`/`#gReceber` ficam escondidos);
+  Produção › 🖨️ Agenda da impressora (`agendaFila`, `renderAgenda`, `fmtQuando`: fila em sequência 24 h/dia desde agora; "Imprimindo" conta de `o.inicio`, gravado por `marcaEtapa`; "vai atrasar" pelo `prazo`);
+  orçamento com escada de preço por quantidade (`escadaHtml`, chips `data-eq` mudam a Qtd, dica de levar a mesa cheia) e barra fixa `#oBarra` (total, custo, lucro %, impressão);
+  Produtos com filtros `#pFiltros` (`filtroProd`: sem arquivo, sem arquivo de 1 peça, produzir, sem foto).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -422,3 +426,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.46.1 | 2026-12-06 | Orçamento: preço sugerido acompanha a quantidade (1 peça sozinha custa mais); preço digitado à mão continua |
 | 1.46.2 | 2026-12-06 | Lista de produtos do orçamento sem o preço (o preço depende da quantidade) |
 | 1.46.3 | 2026-12-06 | Orçamento: com mais peças que a mesa cheia o preço de cada fica no da mesa cheia (não sobe) |
+| 1.47.0 | 2026-12-06 | Geral com quadro Hoje (ações do dia); agenda da impressora na Fila (quando cada pedido fica pronto, prazo); escada de preço e barra de total/custo/lucro no orçamento; filtros rápidos no catálogo |

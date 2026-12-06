@@ -258,7 +258,27 @@ nav .ct{display:none}
 #conf p{margin:0 0 16px;font-size:1.02rem;line-height:1.5;white-space:pre-wrap;color:#334155}
 #conf .botoes{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #conf .btn.perigo{background:var(--bad)}
-.tag.ok{background:#dcfce7;color:var(--ok)}.tag.aberto{background:#fee2e2;color:var(--bad)}
+.tag.ok{background:#dcfce7;color:var(--ok)}
+/* 1.47.0: escada de preço, barra do orçamento, filtros do catálogo, Hoje e linha do tempo da fila */
+.escada{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:.8rem}
+.escada:empty{display:none}
+.escada .eg{border:1px solid var(--brd);border-radius:999px;padding:2px 10px;background:#fff;cursor:pointer;font:inherit;color:#334155;min-height:0}
+.escada .eg.on{background:#ede9fe;border-color:var(--acc2);color:#5b21b6;font-weight:700}
+.escada .dica{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#f0fdf4;color:var(--ok);border-radius:8px;padding:5px 8px;margin-top:2px}
+#oBarra{grid-column:1/-1;position:sticky;bottom:8px;z-index:3;background:#fff;border:1px solid var(--brd);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;box-shadow:0 -4px 14px rgba(15,23,42,.08)}
+#oBarra small{display:block;color:var(--mut);font-size:.72rem}#oBarra b{font-size:1.05rem}
+@media (max-width:900px){#oBarra{bottom:76px}#oBarra b{font-size:.95rem}}
+.chip.sm{padding:5px 12px;font-size:.85rem;border-width:1px}
+.chip.sm.av{background:#fffbeb;border-color:#fde68a;color:var(--warn)}.chip.sm.av.on{background:var(--warn);color:#fff;border-color:var(--warn)}
+.hoje .lin{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--brd)}
+.hoje .lin .ic{font-size:1.2rem;width:26px;text-align:center;flex:none}.hoje .lin .tx{flex:1;min-width:0}.hoje .lin small{display:block;color:var(--mut)}
+.hoje .lin .bt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.agenda .barra{position:relative;height:40px;margin:6px 0 2px;background:#f8fafc;border-radius:8px;overflow:hidden}
+.agenda .seg{position:absolute;top:0;bottom:0;border-radius:6px;font-size:.72rem;padding:3px 6px;overflow:hidden;white-space:nowrap;border:1px solid #fff}
+.agenda .seg.cli{background:#ede9fe;color:#5b21b6}.agenda .seg.est{background:#e0f2fe;color:#075985}.agenda .seg.imp{background:#dcfce7;color:var(--ok)}
+.agenda .eixo{display:flex;justify-content:space-between;font-size:.72rem;color:var(--mut)}
+.agenda .lin{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--brd);font-size:.9rem;flex-wrap:wrap}
+.agenda .pt{width:9px;height:9px;border-radius:50%;flex:none}.tag.aberto{background:#fee2e2;color:var(--bad)}
 @media (max-width:900px){#modal{align-items:flex-end;padding:0}#modal .caixa{border-radius:20px 20px 0 0;max-height:88vh;padding-bottom:28px}}
 </style>
 </head>
@@ -312,6 +332,7 @@ nav .ct{display:none}
     <label>Ano <select id="gAno"></select></label>
     <span class="muted" id="gObs"></span>
   </div>
+  <div class="card hoje" id="gHoje"></div>
   <div class="infobox" id="gAlerta" hidden style="margin-bottom:12px;background:#fef2f2;border-color:#fecaca"></div>
   <div class="infobox" id="gReceber" hidden style="margin-bottom:12px"></div>
   <div class="card" id="gMeta"></div>
@@ -351,6 +372,7 @@ nav .ct{display:none}
       <label>Frete / entrega (R$)<input name="frete" type="number" step="0.01" min="0" value="0"></label>
       <label>Valor do orçamento (R$)<input name="valor" type="number" step="0.01" min="0" value="0"></label>
       <label style="grid-column:1/-1">Detalhes para o cliente<input name="obs" placeholder="ex.: cor preta, prazo de 3 dias, nome gravado"></label>
+      <div id="oBarra"></div>
       <div class="row" style="grid-column:1/-1;margin-top:6px">
         <button class="btn" type="submit">Salvar orçamento</button>
         <button class="btn sec2" type="button" id="oCancelar">Limpar</button>
@@ -373,6 +395,7 @@ nav .ct{display:none}
     <p class="muted" style="margin-top:0">Pedidos de clientes (orçamento aprovado) e lotes para o estoque (<b>▶ Pôr na fila</b>), na ordem. Toque em <b>▶ Começar</b> ao imprimir.
       Pedido de cliente: <b>✅ Concluir</b> abre a venda preenchida. Lote para o estoque: <b>✓ Terminou</b> pergunta o que a mesa gastou e guarda as peças prontas com o custo real.</p>
     <div id="prResumo" class="calc" style="margin-bottom:10px"></div>
+    <div id="prAgenda" class="agenda" hidden style="margin-bottom:12px"></div>
     <div class="pgrid" id="prLista"></div>
   </div>
   <div class="card">
@@ -498,6 +521,7 @@ nav .ct{display:none}
       <button type="button" class="btn sm" onclick="novoProduto()" title="Ficha do produto: o que uma mesa gasta, como o fatiador mostra">＋ Produto novo</button>
       <label style="flex:1;max-width:320px">Buscar<input id="pBusca" placeholder="nome ou categoria"></label>
     </div>
+    <div class="chips" id="pFiltros" style="margin-bottom:12px"></div>
     <div class="pgrid" id="pLista"></div>
   </div>
 </section>
@@ -794,7 +818,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.46.3";
+const VERSAO="1.47.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1128,6 +1152,22 @@ function agregar(){
 const anos=()=>[...new Set([...D.vendas.map(v=>+v.data.slice(0,4)),+hoje().slice(0,4)])].sort();
 
 /* ---------- visão geral ---------- */
+/* 1.47.0: Geral começa pelo que fazer hoje: atrasados, entregas, prontos sem venda, a receber, orçamentos vencendo, produzir, material acabando */
+function renderHoje(){const hj=hoje(),am=maisDias(1),F=filaProd(),L=[],lin=(ic,tx,sub,bt)=>L.push(`<div class="lin"><span class="ic">${ic}</span><div class="tx">${tx}${sub?`<small>${sub}</small>`:""}</div><div class="bt">${bt||""}</div></div>`);
+  const A=agendaFila(),ag={};A.forEach(x=>ag[x.o.id]=x);
+  const verFila=`<button class="btn sm sec2" onclick="abrirMes('producao')">Ver fila</button>`;
+  F.filter(o=>!ehEstoqueOrc(o)&&o.prazo&&o.prazo<hj).forEach(o=>lin("🚨",`Pedido de <b>${esc(o.cliente)}</b> atrasado`,`era para ${fmtData(o.prazo)}${ag[o.id]?` · fica pronto ${fmtQuando(ag[o.id].fim)}`:""}`,`<button class="btn sm" onclick="avisarCli('${o.id}')">📲 Avisar cliente</button>`+verFila));
+  F.filter(o=>!ehEstoqueOrc(o)&&(o.prazo===hj||o.prazo===am)&&o.etapa!=="pronto").forEach(o=>lin("📅",`Entregar ${o.prazo===hj?"hoje":"amanhã"}: <b>${esc(o.cliente)}</b>`,ag[o.id]?`fica pronto ${fmtQuando(ag[o.id].fim)}${ag[o.id].atrasa?" · ⚠️ vai atrasar":""}`:"",verFila));
+  F.filter(o=>!ehEstoqueOrc(o)&&o.etapa==="pronto").forEach(o=>lin("✅",`Pedido de <b>${esc(o.cliente)}</b> pronto`,`${brl(o.valor)} · falta lançar a venda`,`<button class="btn sm" onclick="concluirProd('${o.id}')">🧾 Lançar a venda</button>`));
+  D.vendas.filter(v=>v.recebido===false).forEach(v=>lin("💰",`Receber <b>${brl(aReceber(v))}</b> de ${esc(v.cliente)}`,`venda de ${fmtData(v.data)}`,`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>`));
+  D.orcamentos.filter(o=>o.status==="aberto"&&venceEm(o)>=hj&&venceEm(o)<=am).forEach(o=>lin("📝",`Orçamento de <b>${esc(o.cliente)}</b> vence ${venceEm(o)===hj?"hoje":"amanhã"}`,brl(o.valor),`<button class="btn sm sec2" onclick="abrirMes('orcamentos');editarOrc('${o.id}')">Ver</button>`));
+  const naFila=new Set(F.filter(ehEstoqueOrc).flatMap(o=>(o.itens||[]).map(x=>x.produtoId)));
+  faltaPronto().forEach(x=>naFila.has(x.p.id)?lin("🔔",`Produzir <b>${esc(x.p.nome)}</b>`,`tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)} · já tem lote na fila`,verFila)
+    :lin("🔔",`Produzir <b>${esc(x.p.nome)}</b>`,`tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)}`,`<button class="btn sm" onclick="porNaFila('${x.p.id}')">▶ Pôr na fila</button>`));
+  acabando().forEach(x=>lin("🧵",`<b>${esc(nomeFil(x.f))}</b> acabando`,`${fmtG(x.saldo)} no estoque`,`<button class="btn sm sec2" onclick="abrirEstoque()">Registrar compra</button>`));
+  $("#gHoje").innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">📋 Hoje</h2><span class="muted">${new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}</span></div>`+
+    (L.join("")||`<div class="lin"><span class="ic">✅</span><div class="tx">Nada pendente agora.</div></div>`)+
+    (A.length?`<div class="lin"><span class="ic">🖨️</span><div class="tx">Impressora ocupada até <b>${fmtQuando(A.at(-1).fim)}</b><small>${A.length} ${A.length>1?"pedidos":"pedido"} na fila</small></div><div class="bt">${verFila}</div></div>`:"")}
 function renderGeral(){
   const M=agregar(), A=anos(), sel=$("#gAno");
   if(sel.options.length!==A.length){const v=sel.value;sel.innerHTML="";A.forEach(a=>sel.add(new Option(a,a)));sel.value=A.includes(+v)?v:A.at(-1);sel.onchange=renderGeral}
@@ -1155,6 +1195,7 @@ function renderGeral(){
   const ac=acabando(),fp=faltaPronto();$("#gAlerta").hidden=!ac.length&&!fp.length;
   $("#gAlerta").innerHTML=[ac.length?`⚠️ <b>Material acabando:</b> ${ac.map(x=>`${esc(nomeFil(x.f))} (${fmtG(x.saldo)})`).join(", ")}. <a href="#" onclick="abrirEstoque();return false">Registrar compra</a>`:"",
     fp.length?`🔔 <b>Produzir para o estoque:</b> ${fp.map(x=>`${esc(x.p.nome)} (tem ${num(x.tem,0)}, mínimo ${num(x.min,0)})`).join(", ")}. <a href="#" onclick="abrirMes('producao');return false">Ver na Fila</a>`:""].filter(Boolean).join("<br>");
+  renderHoje();$("#gAlerta").hidden=$("#gReceber").hidden=true; // 1.47.0: os avisos agora ficam no "Hoje"
   $("#gKpis").innerHTML=
     k("Faturamento",t.fat,p.fat)+k("Lucro das vendas",t.lucro,p.lucro)+
     k("Despesas",t.desp,p.desp,brl0,true)+k("Lucro final",t.lucro-t.desp,p.desp?p.lucro-p.desp:0)+
@@ -1402,7 +1443,12 @@ function renderProdutos(){
   const vend={};D.vendas.forEach(v=>(v.itens||[]).forEach(x=>{if(x.produtoId)vend[x.produtoId]=(vend[x.produtoId]||0)+x.qtd}));
   const q=norm($("#pBusca").value), PE=pecasProntas(), LP=lotesPecas();
   const custoPronto=id=>{const A=(LP[id]||[]).filter(l=>l.resto>1e-6),n=soma(A,l=>l.resto);return n>0?soma(A,l=>l.resto*l.custo)/n:0};
-  const L=D.produtos.filter(p=>!q||norm(p.nome+" "+p.categoria).includes(q));
+  // 1.47.0: filtros rápidos pelo que falta em cada produto
+  const FP=new Set(faltaPronto().map(x=>x.p.id)),F={todos:["Todos",()=>true],arq:["📄 Sem arquivo",p=>!p.arq],um:["🔹 Sem arquivo de 1 peça",p=>Math.round(+p.unidades||1)>1&&!(+p.um?.min>0)],
+    prod:["🔔 Produzir",p=>FP.has(p.id),1],foto:["📷 Sem foto",p=>!p.foto]};
+  if(!F[filtroProd])filtroProd="todos";
+  $("#pFiltros").innerHTML=Object.entries(F).map(([k,[t,f,av]])=>{const n=D.produtos.filter(f).length;return k!=="todos"&&!n?"":`<button type="button" class="chip sm${av?" av":""}${k===filtroProd?" on":""}" data-fp="${k}">${t} ${n}</button>`}).join("");
+  const L=D.produtos.filter(p=>(!q||norm(p.nome+" "+p.categoria).includes(q))&&F[filtroProd][1](p));
   $("#pLista").innerHTML=L.length?L.map(p=>{const c=custoProduto(p),pr=precoDe(p),l=pr-c.unit,um=temUm(p,c)&&custoQtd(p,1);return`<div class="pcard">
     ${p.foto?`<img class="foto" src="${p.foto}" alt="${esc(p.nome)}" onclick="verFoto('${p.id}')" loading="lazy">`:""}
     <div class="l1"><b>${esc(p.nome)}</b>${p.categoria?`<span class="tag">${esc(p.categoria)}</span>`:""}${p.arq?`<span class="tag ok" title="Tempo e gramas da mesa lidos do arquivo do fatiador: ${esc(p.arq)}">📂 arquivo</span>`:""}${um?`<span class="tag ok" title="Tem o arquivo de 1 peça sozinha: ${esc(p.um.arq||"")}">📂 1 peça</span>`:""}${PE[p.id]>0?`<span class="tag ok" title="Peças prontas em estoque (custo real da produção)">📦 ${num(PE[p.id],0)} prontas · ${brl(custoPronto(p.id))} cada</span>`:""}${+p.minPronto>0&&(PE[p.id]||0)<+p.minPronto?`<span class="tag aberto" title="Abaixo do mínimo de peças prontas">🔔 produzir: tem ${num(Math.max(0,PE[p.id]||0),0)} de ${num(p.minPronto,0)}</span>`:""}${(p.filamentos||[]).some(f=>!filamentoDe(f.filamentoId))?'<span class="tag aberto" title="O filamento deste produto foi apagado: o custo do filamento está saindo R$ 0">⚠️ filamento apagado: toque em Editar e escolha de novo</span>':""}</div>
@@ -1413,9 +1459,11 @@ function renderProdutos(){
     ${detalhesProd(p)?`<div class="det">${esc(detalhesProd(p))}</div>`:""}
     <div class="l3">Margem ${pct(pr?l/pr:0)} do preço · ${vend[p.id]?`${num(vend[p.id],0)} vendidos`:"nenhum vendido"}${p.obs?` · ${esc(p.obs)}`:""}</div>
     <div class="acts"><button class="btn sm sec2" onclick="enviarProd('${p.id}')" title="Mandar foto, detalhes e preço ao cliente">📤 Enviar</button><button class="btn sm sec2" onclick="editarProd('${p.id}')">Editar</button><button class="btn sm sec2" onclick="porNaFila('${p.id}')" title="Planejar: o lote entra na Fila de produção">▶ Pôr na fila</button><button class="btn sm sec2" onclick="registrarProducao('${p.id}')" title="Já imprimiu: registrar as peças no estoque">🏭 Produzi</button><button class="btn sm sec2" onclick="duplicarProd('${p.id}')">Duplicar</button><button class="btn sm del" onclick="apagar('produtos','${p.id}')">✕</button></div></div>`}).join("")
-    :`<p class="muted">${D.produtos.length?"Nenhum produto com esse nome.":"Nenhum produto cadastrado ainda. Preencha a calculadora acima e clique em Salvar produto."}</p>`;
+    :`<p class="muted">${D.produtos.length?(filtroProd!=="todos"?"Nenhum produto neste filtro.":"Nenhum produto com esse nome."):"Nenhum produto cadastrado ainda. Preencha a calculadora acima e clique em Salvar produto."}</p>`;
 }
 $("#pBusca").oninput=renderProdutos;
+var filtroProd="todos";
+$("#pFiltros").addEventListener("click",e=>{const b=e.target.closest("[data-fp]");if(!b)return;filtroProd=b.dataset.fp;renderProdutos()});
 
 /* ---------- vendas ---------- */
 const fV=$("#fVenda");
@@ -1457,7 +1505,7 @@ function editorItens(box,aoMudar,catalogo=false){
     <label class="nm"><span class="lb">Produto</span><select data-k="prod" aria-label="Produto">${opcoesProd(x)}</select></label>
     <label><span class="lb">Qtd</span><input data-k="qtd" aria-label="Quantidade" type="number" min="1" step="1" value="${x.qtd}"></label>
     <label title="Vem da aba Produtos; mude se quiser dar desconto"><span class="lb">Preço un. (R$)</span><input data-k="preco" aria-label="Preço de 1 unidade" type="number" min="0" step="0.01" value="${x.preco}"></label>
-    <button type="button" class="btn sm del" data-rm="${i}" title="Tirar item" ${itens.length<2?"disabled style='opacity:.4'":""}>✕</button><small class="muted fifo" style="grid-column:1/-1">${esc(avisoCat(x))}</small></div>`; // 1.34.0: sem escolher filamento: vem do produto
+    <button type="button" class="btn sm del" data-rm="${i}" title="Tirar item" ${itens.length<2?"disabled style='opacity:.4'":""}>✕</button><small class="muted fifo" style="grid-column:1/-1">${esc(avisoCat(x))}</small><div class="escada">${escadaHtml(x)}</div></div>`; // 1.34.0: sem escolher filamento: vem do produto
   let travado=false; // 1.36.0: venda que veio do orçamento: os itens só aparecem (sem filamento, sem adicionar nem tirar)
   const linhaTrav=x=>`<div class="item trav"><span><b>${num(x.qtd,0)}×</b> ${esc(x.nome)}</span><span class="n">${brl(x.preco)} un · <b>${brl(x.qtd*x.preco)}</b></span></div>`;
   const rowsItens=()=>{if(travado){box.innerHTML=itens.map(linhaTrav).join("");return}
@@ -1755,6 +1803,15 @@ $("#oVarios").onclick=()=>{const PE=pecasProntas();
     $("#modal").hidden=true;edO.trocar(novo);status(`${novo.length} ${novo.length===1?"item":"itens"} no orçamento`)};
   setTimeout(()=>$("#vrBusca").focus(),50)};
 window.voltarOrc=()=>document.querySelector("#nav [data-s=orcamentos]").click();
+/* 1.47.0: escada de preço do item (preço sugerido de 1, 2… peças até a mesa cheia) e dica para levar a mesa cheia */
+function escadaHtml(x){const p=x.produtoId&&D.produtos.find(y=>y.id===x.produtoId);if(!p||p.precoVenda!=null)return"";
+  const N=Math.max(1,Math.round(+p.unidades||1));if(N<2)return"";
+  const q=Math.max(1,Math.round(+x.qtd||1)),Q=N<=6?[...Array(N).keys()].map(i=>i+1):[1,2,Math.ceil(N/2),N],pr=Q.map(k=>[k,precoQtd(p,k)]);
+  if(pr.every(y=>y[1]===pr[0][1]))return"";const sel=Q.filter(k=>k<=Math.min(q,N)).at(-1);
+  return`<span class="muted">Preço por quantidade:</span>`+pr.map(([k,v])=>`<button type="button" class="eg${k===sel?" on":""}" data-eq="${k}">${k}${k===N?"+":""} un · ${brl(v)}</button>`).join("")+
+    (q<N&&precoQtd(p,N)<precoQtd(p,q)?`<span class="dica">💡 Levando ${N}, cada sai ${brl(precoQtd(p,N))} (total ${brl(precoQtd(p,N)*N)}) e imprime numa mesa só. <button type="button" class="eg" data-eq="${N}">Mudar para ${N}</button></span>`:"")}
+$("#oItens").addEventListener("click",e=>{const b=e.target.closest("[data-eq]");if(!b)return;const q=b.closest(".item")?.querySelector('[data-k="qtd"]');if(!q)return;
+  q.value=b.dataset.eq;q.dispatchEvent(new Event("input",{bubbles:true}));q.dispatchEvent(new Event("change",{bubbles:true}))});
 function calcOrc(){
   const sub=r2(soma(edO.itens,x=>x.qtd*x.preco)), custo=r2(soma(edO.itens,x=>x.qtd*x.custo)), frete=+fO.frete.value||0;
   if(!valorManual)fO.valor.value=r2(sub+frete);
@@ -1766,7 +1823,11 @@ function calcOrc(){
     gt=edO.itens.reduce((s,x,i)=>s+soma(matDoItem(x),m=>+m.g||0)*inf[i].falta,0), pr=soma(inf,y=>y.u), pq=soma(edO.itens.filter(x=>x.produtoId),x=>+x.qtd||0);
   edO.itens.forEach((x,i)=>{const el=$(`#oItens .item[data-i="${i}"] .fifo`);if(!el)return;const y=inf[i];
     el.textContent=[y.u?`📦 ${num(y.t,0)} pronta${y.t===1?"":"s"} no estoque`+(y.falta>0?` · imprimir ${num(y.falta,0)}`:" · não precisa imprimir"):"",edO.aviso(x)].filter(Boolean).join(" · ")});
-  $("#oSub").innerHTML=`Itens <b>${brl(sub)}</b> · Custo <b>${brl(custo)}</b> · Lucro previsto <b class="${lucro>=0?"lucro":"taxa"}">${brl(lucro)}</b>`;
+  $("#oSub").innerHTML=`Itens <b>${brl(sub)}</b>`;
+  edO.itens.forEach((x,i)=>{const el=$(`#oItens .item[data-i="${i}"] .escada`);if(el)el.innerHTML=escadaHtml(x)}); // 1.47.0
+  const vo=+fO.valor.value||0;
+  $("#oBarra").innerHTML=`<div><small>Total</small><b>${brl(vo)}</b></div><div><small>Custo</small><b>${brl(custo)}</b></div>
+    <div><small>Lucro${vo>0?` · ${pct(lucro/vo)}`:""}</small><b class="${lucro>=0?"lucro":"taxa"}">${brl(lucro)}</b></div><div><small>Impressão</small><b>${fmtTempo(th)}</b></div>`;
   const hms=m=>{const t=Math.round(m*60);return`${Math.floor(t/3600)}:${String(Math.floor(t/60)%60).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`};
   $("#oTempo").hidden=!T.length&&!(gt>0); // 1.41.0: só os dois totais
   const hd=Math.min(24,Math.max(1,+D.config.horasDia||24)), hf=est?0:horasFila(fO.id.value), sug=maisDias(Math.ceil((hf+th)/hd)+1);
@@ -2137,6 +2198,27 @@ function horasFila(exceto){const {res}=reservaProntas(exceto);return soma(filaPr
 function maisDias(n){const d=new Date(hoje()+"T12:00");d.setDate(d.getDate()+n);return d.toLocaleDateString("sv-SE")}
 function tempoItem(x){return tempoInfo(x)?.h||0}
 // ordem da fila: "ordem" (▲▼), depois a data de aprovação
+/* 1.47.0: agenda da impressora: a fila em sequência a partir de agora (24 h por dia). O pedido "Imprimindo" conta do
+   momento em que tocou em ▶ Começar (o.inicio); se já passou da hora, termina "agora". Pedidos prontos ficam de fora. */
+function agendaFila(){const {res}=reservaProntas(),agora=Date.now();let t=agora;const A=[];
+  filaProd().filter(o=>o.etapa!=="pronto").forEach(o=>{const h=hPedido(o,res[o.id]);if(!(h>0))return;
+    let ini=t;if(o.etapa==="imprimindo"&&o.inicio){const i0=new Date(o.inicio).getTime();if(i0>0&&i0<t)ini=Math.max(i0,t-h*3600e3)}
+    let fim=ini+h*3600e3;const passou=fim<agora;if(passou)fim=agora;t=Math.max(t,fim);
+    const dia=new Date(fim).toLocaleDateString("sv-SE");A.push({o,ini,fim,h,passou,atrasa:!!o.prazo&&dia>o.prazo})});
+  return A}
+// "hoje 14:20", "amanhã 09:45", "seg 08/12 07:40"
+function fmtQuando(ms){const d=new Date(ms),dia=d.toLocaleDateString("sv-SE"),hh=d.toTimeString().slice(0,5);
+  return(dia===hoje()?"hoje":dia===maisDias(1)?"amanhã":["dom","seg","ter","qua","qui","sex","sáb"][d.getDay()]+" "+fmtData(dia).slice(0,5))+" "+hh}
+function renderAgenda(){const A=agendaFila(),el=$("#prAgenda");el.hidden=!A.length;if(!A.length){el.innerHTML="";return}
+  const t0=Math.min(Date.now(),A[0].ini),t1=A.at(-1).fim,tot=Math.max(1,t1-t0),cls=x=>x.o.etapa==="imprimindo"?"imp":ehEstoqueOrc(x.o)?"est":"cli",
+    nome=x=>ehEstoqueOrc(x.o)?"Estoque · "+descItens(x.o):x.o.cliente;
+  el.innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><b>🖨️ Agenda da impressora</b><span class="muted">livre ${fmtQuando(t1)}</span></div>
+    <div class="barra">${A.map(x=>`<div class="seg ${cls(x)}" style="left:${((x.ini-t0)/tot*100).toFixed(2)}%;width:${Math.max(1.5,(x.fim-x.ini)/tot*100).toFixed(2)}%" title="${esc(nome(x))}: ${fmtQuando(x.ini)} → ${fmtQuando(x.fim)}">${esc(nome(x))}</div>`).join("")}</div>
+    <div class="eixo"><span>${fmtQuando(t0)}</span><span>${fmtQuando(t1)}</span></div>`+
+    A.map(x=>`<div class="lin"><span class="pt" style="background:${{imp:"#16a34a",est:"#0284c7",cli:"#7c3aed"}[cls(x)]}"></span><span style="flex:1;min-width:0">${x.o.etapa==="imprimindo"?"Imprimindo · ":""}${esc(nome(x))}</span>
+      <span class="muted">${x.passou?"já deve ter terminado":(x.o.etapa==="imprimindo"?"termina ":"pronto ")+fmtQuando(x.fim)}</span>
+      ${x.o.prazo?`<span class="tag ${x.atrasa?"aberto":"ok"}">${x.atrasa?"vai atrasar":"no prazo"} · ${fmtData(x.o.prazo).slice(0,5)}</span>`:""}</div>`).join("")+
+    `<p class="muted" style="margin:6px 0 0;font-size:.8rem">Conta a impressora 24 h por dia, na ordem da fila, a partir de agora. Toque em ▶ Começar ao pôr para imprimir: o painel conta dali.</p>`}
 const filaProd=()=>D.orcamentos.filter(o=>o.status==="producao").sort((a,b)=>(a.ordem??1e9)-(b.ordem??1e9)||(a.aprovadoEm||a.data).localeCompare(b.aprovadoEm||b.data)||a.id.localeCompare(b.id,"pt-BR",{numeric:true}));
 var voltaProd=false;
 function renderProdEstoque(){
@@ -2150,7 +2232,7 @@ function renderProdEstoque(){
       <td class="n">${(o.itens||[]).map(x=>brl(x.real?.custoUn??x.custo)).join(", ")}</td><td class="n">${brl(soma(o.itens||[],x=>qtdEstocada(x)*(x.real?.custoUn??+x.custo??0)))}</td>
       <td style="white-space:nowrap"><button class="btn sm sec2" onclick="gastosEstoque('${o.id}')">✏️ Corrigir</button> <button class="btn sm del" onclick="apagar('orcamentos','${o.id}')">✕</button></td></tr>`).join("")+`</table></div>`
     :'<p class="muted">Nenhuma produção para o estoque ainda.</p>'}
-function renderProducao(){renderProdEstoque();
+function renderProducao(){renderProdEstoque();renderAgenda();
   const L=filaProd(), E=estoques(), precisa={}, hj=hoje(), {res}=reservaProntas();
   const cards=L.map((o,n)=>{
     const u=res[o.id]||[], h=hPedido(o,u), g={}; // 1.43.0: só o que não está pronto entra no tempo e no material
@@ -2191,9 +2273,11 @@ function renderProducao(){renderProdEstoque();
 }
 // etapa, data de entrega e sinal mudam direto no cartão
 $("#prLista").addEventListener("change",e=>{const el=e.target,o=D.orcamentos.find(x=>x.id===el.dataset.o);if(!o)return;
-  const k=el.dataset.k;if(k==="sinal")o.sinal=r2(el.value)||0;else if(k==="prazo")o.prazo=el.value;else if(k==="etapa")o.etapa=el.value;else return;
+  const k=el.dataset.k;if(k==="sinal")o.sinal=r2(el.value)||0;else if(k==="prazo")o.prazo=el.value;else if(k==="etapa")marcaEtapa(o,el.value);else return;
   salvar();setTimeout(renderProducao,200)});
-window.etapaProd=(id,et)=>{D.orcamentos.find(x=>x.id===id).etapa=et;salvar();renderProducao()};
+// 1.47.0: ▶ Começar guarda a hora (o.inicio) para a agenda da impressora
+function marcaEtapa(o,et){if(et==="imprimindo"&&o.etapa!=="imprimindo")o.inicio=new Date().toISOString();if(et==="fila")delete o.inicio;o.etapa=et}
+window.etapaProd=(id,et)=>{marcaEtapa(D.orcamentos.find(x=>x.id===id),et);salvar();renderProducao()};
 window.moverProd=(id,d)=>{const L=filaProd();L.forEach((o,i)=>o.ordem=i);const i=L.findIndex(o=>o.id===id),j=i+d;if(j<0||j>=L.length)return;
   [L[i].ordem,L[j].ordem]=[L[j].ordem,L[i].ordem];salvar();renderProducao()};
 // ✏️ Editar: abre o pedido no formulário de Orçamentos; ao salvar, volta para a Produção (continua na fila)
@@ -3055,6 +3139,15 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.47.0",data:"2026-12-06",titulo:"Hoje, agenda da impressora, escada de preço e filtros",itens:[
+    {novo:"Geral começa pelo quadro 📋 Hoje: pedidos atrasados, entregas de hoje e amanhã, pedidos prontos sem venda, dinheiro a receber, orçamentos vencendo, o que produzir e material acabando, cada um com o botão que resolve.",
+     uso:"Abra a aba Geral e vá tocando nos botões de cada linha."},
+    {novo:"A Fila de produção ganhou a 🖨️ Agenda da impressora: o horário em que cada pedido fica pronto e se vai dar no prazo de entrega.",
+     uso:"Produção: toque em ▶ Começar quando puser para imprimir; o painel conta o tempo dali e mostra quando a impressora fica livre."},
+    {novo:"No orçamento, cada produto mostra o preço por quantidade (1, 2, 3… peças) e a dica de levar a mesa cheia. Embaixo fica uma barra fixa com total, custo, lucro e tempo de impressão.",
+     uso:"Orçamentos: toque num preço da escada (ou em Mudar para…) e a quantidade muda sozinha."},
+    {novo:"O catálogo de Produtos tem filtros rápidos: sem arquivo, sem arquivo de 1 peça, produzir e sem foto, com quantos produtos há em cada um.",
+     uso:"Produtos: toque num filtro para ver só esses produtos; Todos volta à lista inteira."}]},
   {v:"1.46.3",data:"2026-12-06",titulo:"Mais peças que a mesa não ficam mais caras",itens:[
     {novo:"No orçamento, pedido com mais peças que a mesa cheia (ex.: 4 Pokébolas numa mesa de 3) usa o preço da mesa cheia, em vez de subir por causa da peça que sai sozinha. O custo continua o real e o aviso mostra o lucro.",
      uso:"Orçamentos: coloque a Qtd; de 3 Pokébolas para cima o preço sugerido fica em R$ 33,90 cada."}]},
