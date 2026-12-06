@@ -241,7 +241,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-06, versão 1.47.0)
+## Estado atual (2026-12-06, versão 1.47.1)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -344,6 +344,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Produção › 🖨️ Agenda da impressora (`agendaFila`, `renderAgenda`, `fmtQuando`: fila em sequência 24 h/dia desde agora; "Imprimindo" conta de `o.inicio`, gravado por `marcaEtapa`; "vai atrasar" pelo `prazo`);
   orçamento com escada de preço por quantidade (`escadaHtml`, chips `data-eq` mudam a Qtd, dica de levar a mesa cheia) e barra fixa `#oBarra` (total, custo, lucro %, impressão);
   Produtos com filtros `#pFiltros` (`filtroProd`: sem arquivo, sem arquivo de 1 peça, produzir, sem foto).
+- 1.47.1: filtros do catálogo contam junto com a busca e mostram “limpar busca” (o dono achou que o filtro não funcionava com “ban” digitado).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -427,3 +428,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.46.2 | 2026-12-06 | Lista de produtos do orçamento sem o preço (o preço depende da quantidade) |
 | 1.46.3 | 2026-12-06 | Orçamento: com mais peças que a mesa cheia o preço de cada fica no da mesa cheia (não sobe) |
 | 1.47.0 | 2026-12-06 | Geral com quadro Hoje (ações do dia); agenda da impressora na Fila (quando cada pedido fica pronto, prazo); escada de preço e barra de total/custo/lucro no orçamento; filtros rápidos no catálogo |
+| 1.47.1 | 2026-12-06 | Filtros do catálogo contam com a busca e mostram “limpar busca” |

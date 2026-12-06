@@ -818,7 +818,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.47.0";
+const VERSAO="1.47.1";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1447,8 +1447,11 @@ function renderProdutos(){
   const FP=new Set(faltaPronto().map(x=>x.p.id)),F={todos:["Todos",()=>true],arq:["📄 Sem arquivo",p=>!p.arq],um:["🔹 Sem arquivo de 1 peça",p=>Math.round(+p.unidades||1)>1&&!(+p.um?.min>0)],
     prod:["🔔 Produzir",p=>FP.has(p.id),1],foto:["📷 Sem foto",p=>!p.foto]};
   if(!F[filtroProd])filtroProd="todos";
-  $("#pFiltros").innerHTML=Object.entries(F).map(([k,[t,f,av]])=>{const n=D.produtos.filter(f).length;return k!=="todos"&&!n?"":`<button type="button" class="chip sm${av?" av":""}${k===filtroProd?" on":""}" data-fp="${k}">${t} ${n}</button>`}).join("");
-  const L=D.produtos.filter(p=>(!q||norm(p.nome+" "+p.categoria).includes(q))&&F[filtroProd][1](p));
+  // 1.47.1: os números dos filtros contam junto com a busca, e a busca ativa aparece com "limpar"
+  const B=D.produtos.filter(p=>!q||norm(p.nome+" "+p.categoria).includes(q));
+  $("#pFiltros").innerHTML=Object.entries(F).map(([k,[t,f,av]])=>{const n=B.filter(f).length;return k!=="todos"&&!n&&k!==filtroProd?"":`<button type="button" class="chip sm${av?" av":""}${k===filtroProd?" on":""}" data-fp="${k}">${t} ${n}</button>`}).join("")+
+    (q?`<span class="muted" style="font-size:.85rem">busca “${esc($("#pBusca").value.trim())}” · <a href="#" data-fp="limpa">limpar busca</a></span>`:"");
+  const L=B.filter(F[filtroProd][1]);
   $("#pLista").innerHTML=L.length?L.map(p=>{const c=custoProduto(p),pr=precoDe(p),l=pr-c.unit,um=temUm(p,c)&&custoQtd(p,1);return`<div class="pcard">
     ${p.foto?`<img class="foto" src="${p.foto}" alt="${esc(p.nome)}" onclick="verFoto('${p.id}')" loading="lazy">`:""}
     <div class="l1"><b>${esc(p.nome)}</b>${p.categoria?`<span class="tag">${esc(p.categoria)}</span>`:""}${p.arq?`<span class="tag ok" title="Tempo e gramas da mesa lidos do arquivo do fatiador: ${esc(p.arq)}">📂 arquivo</span>`:""}${um?`<span class="tag ok" title="Tem o arquivo de 1 peça sozinha: ${esc(p.um.arq||"")}">📂 1 peça</span>`:""}${PE[p.id]>0?`<span class="tag ok" title="Peças prontas em estoque (custo real da produção)">📦 ${num(PE[p.id],0)} prontas · ${brl(custoPronto(p.id))} cada</span>`:""}${+p.minPronto>0&&(PE[p.id]||0)<+p.minPronto?`<span class="tag aberto" title="Abaixo do mínimo de peças prontas">🔔 produzir: tem ${num(Math.max(0,PE[p.id]||0),0)} de ${num(p.minPronto,0)}</span>`:""}${(p.filamentos||[]).some(f=>!filamentoDe(f.filamentoId))?'<span class="tag aberto" title="O filamento deste produto foi apagado: o custo do filamento está saindo R$ 0">⚠️ filamento apagado: toque em Editar e escolha de novo</span>':""}</div>
@@ -1463,7 +1466,8 @@ function renderProdutos(){
 }
 $("#pBusca").oninput=renderProdutos;
 var filtroProd="todos";
-$("#pFiltros").addEventListener("click",e=>{const b=e.target.closest("[data-fp]");if(!b)return;filtroProd=b.dataset.fp;renderProdutos()});
+$("#pFiltros").addEventListener("click",e=>{const b=e.target.closest("[data-fp]");if(!b)return;e.preventDefault();
+  if(b.dataset.fp==="limpa")$("#pBusca").value="";else filtroProd=b.dataset.fp;renderProdutos()});
 
 /* ---------- vendas ---------- */
 const fV=$("#fVenda");
@@ -3139,6 +3143,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.47.1",data:"2026-12-06",titulo:"Filtros do catálogo junto com a busca",itens:[
+    {novo:"Com algo digitado em Buscar, os números dos filtros passam a contar só os produtos da busca, e aparece “limpar busca” ao lado. Antes o filtro mostrava 22 mas a lista só trazia os da busca, parecendo que não funcionava.",
+     uso:"Produtos: escolha o filtro; para ver todos do filtro, toque em limpar busca."}]},
   {v:"1.47.0",data:"2026-12-06",titulo:"Hoje, agenda da impressora, escada de preço e filtros",itens:[
     {novo:"Geral começa pelo quadro 📋 Hoje: pedidos atrasados, entregas de hoje e amanhã, pedidos prontos sem venda, dinheiro a receber, orçamentos vencendo, o que produzir e material acabando, cada um com o botão que resolve.",
      uso:"Abra a aba Geral e vá tocando nos botões de cada linha."},
