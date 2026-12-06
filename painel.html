@@ -794,7 +794,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.46.0";
+const VERSAO="1.46.1";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1475,18 +1475,19 @@ function editorItens(box,aoMudar,catalogo=false){
     const p=D.produtos.find(y=>y.id===el.value),u=el.value.startsWith("ins:")&&insumoDe(el.value.slice(4));
     delete x.insumoId;
     if(u){Object.assign(x,{produtoId:null,insumoId:u.id,nome:u.nome,preco:r2(+u.precoVenda||0),custo:r2(+u.precoUn||0),ins:[{i:u.id,q:1}]});delete x.mat;delete x.detalhe;delete x.partes;row.querySelector('[data-k="preco"]').value=x.preco}
-    else if(p){delete x.ins;x.produtoId=p.id;x.nome=p.nome;x.preco=precoDe(p);x.custo=r2(custoItemProd(p,x.qtd).unit);x.mat=matDeProduto(p);delete x.detalhe;delete x.partes;row.querySelector('[data-k="preco"]').value=x.preco}
+    else if(p){delete x.ins;x.produtoId=p.id;x.nome=p.nome;x.preco=precoQtd(p,x.qtd);x.custo=r2(custoItemProd(p,x.qtd).unit);x.mat=matDeProduto(p);delete x.detalhe;delete x.partes;row.querySelector('[data-k="preco"]').value=x.preco}
     else if(!el.value){Object.assign(x,itemVazio(),{qtd:x.qtd});delete x.mat;delete x.ins;delete x.detalhe;delete x.partes;row.querySelector('[data-k="preco"]').value=0}
     rowsItens()} // mostra (ou tira) a escolha do filamento
   else if(k==="fil"){const p=D.produtos.find(y=>y.id===x.produtoId);if(p){const q=prodComFil(p,el.value),c=custoItemProd(q,x.qtd);
     x.custo=r2(c.unit);x.mat=matDeProduto(q);delete x.partes;
     if(p.precoVenda==null){x.preco=precoSugerido(q,c);row.querySelector('[data-k="preco"]').value=x.preco} // preço fixo do produto continua; o sugerido acompanha a marca
     const ce=row.querySelector('[data-k="custo"]');if(ce)ce.value=x.custo;row.querySelector(".fifo").textContent=fifoItem(x)}}
-  else if(k==="qtd"){x.qtd=+el.value||0;const q=x.produtoId&&prodDoItem(x); // mais peças podem passar para o rolo novo
+  else if(k==="qtd"){const qAnt=x.qtd;x.qtd=+el.value||0;const q=x.produtoId&&prodDoItem(x); // mais peças podem passar para o rolo novo
     if(q){x.custo=r2(custoItemProd(q,x.qtd).unit);delete x.partes;const ce=row.querySelector('[data-k="custo"]');if(ce)ce.value=x.custo;
+      if(x.qtd>0&&precoAuto(x,q,qAnt)){x.preco=precoQtd(q,x.qtd);row.querySelector('[data-k="preco"]').value=x.preco} // 1.46.1: preço automático acompanha a quantidade
       const fi=row.querySelector(".fifo");if(fi)fi.textContent=catalogo?avisoCat(x):fifoItem(x)}}
   else if(k==="nome"){x.nome=el.value;const p=produtoPorNome(el.value);
-    if(p&&x.produtoId!==p.id){x.produtoId=p.id;x.nome=p.nome;x.preco=precoDe(p);x.custo=r2(custoItemProd(p,x.qtd).unit);x.mat=matDeProduto(p);delete x.partes;
+    if(p&&x.produtoId!==p.id){x.produtoId=p.id;x.nome=p.nome;x.preco=precoQtd(p,x.qtd);x.custo=r2(custoItemProd(p,x.qtd).unit);x.mat=matDeProduto(p);delete x.partes;
       row.querySelector('[data-k="preco"]').value=x.preco;row.querySelector('[data-k="custo"]').value=x.custo}
     else if(!p){x.produtoId=null;delete x.mat}}
   else x[k]=+el.value||0;
@@ -1509,7 +1510,7 @@ function editorItens(box,aoMudar,catalogo=false){
     trocar(L){itens=L.length?L:[itemVazio()];rowsItens();aoMudar()},
     // põe o produto na linha i (ou na primeira linha vazia, ou numa linha nova)
     colocar(i,p){let x=itens[i];if(!x||x.nome)x=itens.find(y=>!y.nome);if(!x)itens.push(x=itemVazio());
-      Object.assign(x,{produtoId:p.id,nome:p.nome,preco:precoDe(p),custo:r2(custoItemProd(p,x.qtd).unit),mat:matDeProduto(p)});delete x.detalhe;rowsItens();aoMudar()},
+      Object.assign(x,{produtoId:p.id,nome:p.nome,preco:precoQtd(p,x.qtd),custo:r2(custoItemProd(p,x.qtd).unit),mat:matDeProduto(p)});delete x.detalhe;rowsItens();aoMudar()},
     validos(){return itens.filter(x=>x.nome.trim())}};
 }
 const edV=editorItens($("#vItens"),()=>calcVenda());
@@ -1723,7 +1724,7 @@ function irCadastrar(tipo,linha=-1){retorno={tipo,linha};
   if(tipo==="cliente"){limparCli();fC.nome.focus()}else{limparProduto();fP.nome.focus()}}
 // item do orçamento a partir do catálogo: produto (id) ou embalagem/material ("ins:id")
 function itemDoCatalogo(k,q){if(k.startsWith("ins:")){const u=insumoDe(k.slice(4));return u&&{produtoId:null,insumoId:u.id,nome:u.nome,qtd:q,preco:r2(+u.precoVenda||0),custo:r2(+u.precoUn||0),ins:[{i:u.id,q:1}]}}
-  const p=D.produtos.find(y=>y.id===k);return p&&{produtoId:p.id,nome:p.nome,qtd:q,preco:precoDe(p),custo:r2(custoItemProd(p,q).unit),mat:matDeProduto(p)}}
+  const p=D.produtos.find(y=>y.id===k);return p&&{produtoId:p.id,nome:p.nome,qtd:q,preco:precoQtd(p,q),custo:r2(custoItemProd(p,q).unit),mat:matDeProduto(p)}}
 $("#oVarios").onclick=()=>{const PE=pecasProntas();
   // 1.43.1: o que já está no orçamento aparece marcado, com a quantidade (desmarcar tira do orçamento)
   const chave=x=>x.produtoId||(x.insumoId?"ins:"+x.insumoId:""),ja={};
@@ -1748,7 +1749,7 @@ $("#oVarios").onclick=()=>{const PE=pecasProntas();
     // itens que já estavam: ficam (com a quantidade nova) se continuam marcados; itens fora do catálogo não mudam
     const novo=edO.itens.filter(x=>x.nome.trim()).filter(x=>{const k=chave(x);return!k||!noCat.has(k)||M.has(k)}).map(x=>{const k=chave(x);
       if(!k||!M.has(k)||visto.has(k))return x;visto.add(k);
-      if(ja[k]!==M.get(k)&&edO.itens.filter(y=>chave(y)===k).length===1){const n=itemDoCatalogo(k,M.get(k));if(n)return{...x,qtd:n.qtd,custo:n.custo}}
+      if(ja[k]!==M.get(k)&&edO.itens.filter(y=>chave(y)===k).length===1){const n=itemDoCatalogo(k,M.get(k));if(n){const p=D.produtos.find(y=>y.id===x.produtoId);return{...x,qtd:n.qtd,custo:n.custo,...(p&&precoAuto(x,p,x.qtd)?{preco:n.preco}:{})}}}
       return x});
     M.forEach((q,k)=>{if(!ja[k]){const n=itemDoCatalogo(k,q);if(n)novo.push(n)}});
     $("#modal").hidden=true;edO.trocar(novo);status(`${novo.length} ${novo.length===1?"item":"itens"} no orçamento`)};
@@ -2863,6 +2864,10 @@ function restoUm(p,c,r){const N=c.un,u=p.um,k=(r-1)/(N-1),gN={},g1={};
   const ids=[...new Set([...Object.keys(gN),...Object.keys(g1)])],min=+u.min+(c.horas*60-u.min)*k;
   return{min,pr:{...p,horas:0,minutos:min/r,preparoMin:0,porPeca:true,unidades:r,filamentos:ids.map(id=>({filamentoId:id,g:((g1[id]||0)+((gN[id]||0)-(g1[id]||0))*k)/r}))}}}
 const temUm=(p,c)=>c.un>1&&+p.um?.min>0;
+/* 1.46.1: preço do item pela quantidade. Produto com preço fixo: o fixo. Com o sugerido: o sugerido para o custo daquela quantidade
+   (com o arquivo de 1 peça, 1 peça custa mais que na mesa cheia). precoAuto: o preço do item ainda é o automático (não foi mudado à mão). */
+const precoQtd=(p,q)=>p.precoVenda!=null?p.precoVenda:r2(arredondar(custoItemProd(p,q).unit*(1+margemDe(p)/100)));
+const precoAuto=(x,p,qAnt)=>[precoDe(p),precoQtd(p,qAnt)].some(v=>Math.abs((+x.preco||0)-v)<0.009);
 function custoQtd(p,qtd,pk=precoKgDe){const c=custoProduto(p,pk),q=Math.max(1,Math.round(+qtd||1));if(!temUm(p,c))return c;
   const r=q%c.un;if(!r)return{...c,horasQ:q/c.un*c.horas};
   const cheias=(q-r)/c.un,{pr}=restoUm(p,c,r),cr=custoProduto(pr,pk),imp=cheias*c.impressao+cr.impressao;
@@ -3048,6 +3053,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.46.1",data:"2026-12-06",titulo:"Preço do orçamento pela quantidade",itens:[
+    {novo:"No orçamento, o preço de cada peça acompanha a quantidade: com o arquivo de 1 peça, 1 Pokébola sai pelo sugerido de 1 peça e 3 pelo sugerido da mesa cheia. Produto com preço fixo continua com o preço fixo.",
+     uso:"Orçamentos: escolha o produto e mude a Qtd; o preço muda junto. Se você digitar outro preço, ele fica: mudar a quantidade depois não apaga o seu valor."}]},
   {v:"1.46.0",data:"2026-12-06",titulo:"Custo certo para poucas peças e marca 📂 do arquivo",itens:[
     {novo:"O produto aceita um segundo arquivo do fatiador: só 1 peça sozinha. Com ele, o orçamento de menos peças que a mesa cheia usa o custo real (1 peça gasta mais tempo do que a mesa ÷ peças). Mais peças que a mesa: mesas cheias + uma menor com o resto.",
      uso:"Produtos › Editar › 📂 Arquivo de 1 peça sozinha: exporte no fatiador o mesmo produto com 1 peça só e escolha o arquivo. A tabela “Custo de cada peça pela quantidade” mostra 1, 2, 3… peças. No orçamento, mudar a quantidade já muda o custo."},
