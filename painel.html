@@ -455,6 +455,7 @@ nav .ct{display:none}
         <label>Categoria<input name="categoria" list="dlCats" placeholder="ex.: Chaveiros"></label>
         <label hidden>Impressora<select name="impressoraId" id="pImp"></select></label><!-- 1.33.0: sempre a Bambu Lab A1 (a primeira de Config) -->
         <div style="grid-column:1/-1" id="pFat"></div>
+        <div style="grid-column:1/-1" id="pUmBox"><div id="pUmFat"></div><div id="pUmInfo"></div></div>
         <label title="Do fatiador: “Tempo total” da mesa inteira (todas as peças da impressão)">⏱️ Tempo total (fatiador)<input name="tempoTotal" placeholder="ex.: 21h23m" autocomplete="off"></label>
         <label title="Quantas peças saem de uma impressão (mesa cheia)">Peças por impressão<input name="unidades" type="number" step="1" min="1" value="1"></label>
         <label title="Preparar o arquivo, tirar da mesa, lixar, pintar, montar… (tempo total da impressão). Aceita 30s, 5m, 1h30m ou só minutos">✋ Trabalho manual<input name="maoMin" placeholder="ex.: 45s, 5m, 1h30m" autocomplete="off"></label>
@@ -793,7 +794,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.45.1";
+const VERSAO="1.46.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1237,14 +1238,21 @@ function rowsFil(){
     ${prodFil.length>1?`<button type="button" class="btn sm del" data-rm="${i}" title="Tirar este material">✕</button>`:""}</div>`}).join("");
 }
 const atualizaFil=e=>{const el=e.target;if(el.dataset.k==null)return;const x=prodFil[el.dataset.i];
+  if(filamentoDe(x.id))prodArq=null; // 1.46.0: mexeu no filamento → não é mais o do arquivo
   if(el.dataset.k==="q")x.q=+el.value||0;else{x.id=el.value;if(e.type==="change")rowsFil()}calcProduto()}; // 1.45.1: o "input" já trocava o id antes do "change", e a unidade (g/un) não se atualizava
 $("#pFil").addEventListener("input",atualizaFil);
 $("#pFil").addEventListener("change",atualizaFil);
-$("#pFil").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;prodFil.splice(+i,1);rowsFil();calcProduto()});
+$("#pFil").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;if(filamentoDe(prodFil[+i]?.id))prodArq=null;prodFil.splice(+i,1);rowsFil();calcProduto()});
 $("#pAddFil").onclick=()=>{prodFil.push({id:"",q:0});rowsFil();calcProduto()};
-fatiador($("#pFat"),({min,mat,foto})=>{fP.tempoTotal.value=fmtHMS(min);
+fatiador($("#pFat"),({min,mat,foto,nome})=>{fP.tempoTotal.value=fmtHMS(min);prodArq=nome||"arquivo";
   prodFil=[...mat.map(m=>({id:m.id,q:m.g})),...prodFil.filter(x=>insumoDe(x.id))];rowsFil();
-  if(foto){prodFoto=foto;mostrarFoto()}calcProduto();fP.unidades.focus()},true);
+  if(foto){prodFoto=foto;mostrarFoto()}calcProduto();fP.unidades.focus()},true,"📂 Arquivo da mesa cheia (.gcode.3mf)","tempo e gramas da mesa; as peças por impressão você informa");
+/* 1.46.0: arquivo de 1 peça sozinha (opcional): o orçamento de menos peças que a mesa usa o custo real, não o da mesa ÷ peças.
+   prodArq = nome do arquivo da mesa (some se digitar tempo ou gramas); prodUm = {min, fil:[{filamentoId,g}] de 1 peça, arq}. */
+let prodArq=null,prodUm=null;
+fatiador($("#pUmFat"),({min,mat,nome})=>{prodUm={min:r4(min),fil:mat.filter(m=>filamentoDe(m.id)).map(m=>({filamentoId:m.id,g:r2(m.g)})),arq:nome||"arquivo"};calcProduto()},
+  false,"📂 Arquivo de 1 peça sozinha (opcional)","exporte também só 1 peça: o orçamento de poucas peças fica com o custo certo");
+$("#pUmInfo").addEventListener("click",e=>{if(e.target.dataset.umrm!=null){prodUm=null;calcProduto()}});
 const vazioNull=v=>v===""||v==null?null:+v;
 /* Tempo de impressão: um campo só, em horas ou em minutos (o dados.json continua com "horas" e "minutos"). */
 /* Tempos do fatiador (1.22.0): aceita "8m9s", "1h20m", "6m17s + 38s", "8:09" (min:s), "1:08:09" (h:min:s) ou só número (minutos).
@@ -1268,7 +1276,8 @@ function lerProduto(){
     filamentos:prodFil.filter(x=>filamentoDe(x.id)&&x.q>0).map(x=>({filamentoId:x.id,g:r4(x.q/unForm())})),
     insumos:prodFil.filter(x=>insumoDe(x.id)&&x.q>0).map(x=>({insumoId:x.id,qtd:r4(x.q/unForm())})),obs:D.produtos.find(x=>x.id===fP.id.value)?.obs||"",
     minPronto:fP.minPronto.value===""?null:Math.max(0,Math.round(+fP.minPronto.value)), // 1.40.0: aviso de peças prontas
-    tamanho:fP.tamanho.value.trim(),espessura:fP.espessura.value.trim(),detalhes:D.produtos.find(x=>x.id===fP.id.value)?.detalhes||"",...(prodFoto?{foto:prodFoto}:{})};
+    tamanho:fP.tamanho.value.trim(),espessura:fP.espessura.value.trim(),detalhes:D.produtos.find(x=>x.id===fP.id.value)?.detalhes||"",...(prodFoto?{foto:prodFoto}:{}),
+    ...(prodArq?{arq:prodArq}:{}),...(prodUm?{um:prodUm}:{})}; // 1.46.0: arq = mesa lida do arquivo; um = 1 peça sozinha
 }
 // Preço necessário em cada forma de pagamento para receber o mesmo valor do Pix.
 function precosPorPagamento(base){
@@ -1295,8 +1304,16 @@ function calcProduto(){
       `<tr><td><b>Custo</b></td><td class="n"><b>${brl(c.unit*un)}</b></td><td class="n"><b>${brl(c.unit)}</b></td></tr>
        <tr><td>Venda <span class="muted">(${p.precoVenda!=null?"seu preço":"preço sugerido"})</span></td><td class="n">${brl(preco*un)}</td><td class="n" style="color:var(--acc)"><b>${brl(preco)}</b></td></tr>
        <tr><td><b>Lucro</b></td><td class="n ${lucro>=0?"lucro":"taxa"}"><b>${brl(lucro*un)}</b></td><td class="n ${lucro>=0?"lucro":"taxa"}"><b>${brl(lucro)}</b></td></tr></table>`:"";
+  // 1.46.0: arquivo de 1 peça sozinha → custo de cada peça conforme a quantidade do pedido
+  $("#pUmInfo").innerHTML=prodUm?`<div class="infobox" style="margin-top:6px"><span>📂 <b>1 peça sozinha</b>: ${fmtHMS(prodUm.min)} · ${num(soma(prodUm.fil,f=>f.g),2)} g
+      <span class="muted">(${esc(prodUm.arq||"arquivo")})</span>${un>1?"":` <span class="taxa">· só vale com mais de 1 peça por impressão</span>`}</span>
+      <button type="button" class="btn sm del" data-umrm title="Tirar o arquivo de 1 peça">✕</button></div>`:"";
+  const tabQtd=temUm(p,c)?(()=>{const Q=un<=6?[...Array(un).keys()].map(i=>i+1):[1,2,Math.round(un/2),un-1,un];
+    return`<h3>📦 Custo de cada peça pela quantidade do pedido</h3><table class="mesa"><tr><th>Peças</th><th class="n">Tempo</th><th class="n">Custo de cada</th><th class="n">Lucro de cada</th></tr>`+
+      Q.map(q=>{const cq=custoQtd(p,q);return`<tr><td>${q}${q===un?" (mesa cheia)":""}</td><td class="n">${fmtHMS(cq.horasQ*60)}</td><td class="n"><b>${brl(cq.unit)}</b></td><td class="n ${preco-cq.unit>=0?"lucro":"taxa"}">${brl(preco-cq.unit)}</td></tr>`}).join("")+
+      `</table><p class="muted" style="margin-top:4px">Pedido com menos peças que a mesa: o orçamento usa esse custo (pelo arquivo de 1 peça). Mais que a mesa: mesas cheias + uma menor com o resto.</p>`})():"";
   $("#pRes").innerHTML=
-    contaTempo(c)+(un>1?`<p class="muted" style="margin-top:0">A mesa rende <b>${un} peças</b>: veja os gastos da mesa inteira e de 1 peça.</p>`+tabMesa:
+    contaTempo(c)+(un>1?`<p class="muted" style="margin-top:0">A mesa rende <b>${un} peças</b>: veja os gastos da mesa inteira e de 1 peça.</p>`+tabMesa+tabQtd:
     `<div class="decomp">${linhas.map(([l,v,d])=>`<span>${l} <span class="muted">${d}</span></span><div class="bar"><i style="width:${(v/mx*100).toFixed(1)}%"></i></div><span class="v">${brl(v)}</span>`).join("")}</div>`)+
     `<div class="destaque" style="margin-top:10px"><span>Custo por peça</span><span class="n">${brl(c.unit)}</span></div>
     <div class="destaque"><span>Preço sugerido <span class="muted">(margem ${num(margemDe(p))}%)</span></span><span class="n" style="color:var(--acc)">${brl(sug)}</span></div>
@@ -1306,7 +1323,7 @@ function calcProduto(){
     <h3>Preço por forma de pagamento <span class="muted">para receber o mesmo que no Pix</span></h3>
     <table>${precosPorPagamento(preco).map(x=>`<tr><td>${x.m}</td><td class="n muted">${x.taxa?pct(x.taxa):""}</td><td class="n"><b>${brl(x.preco)}</b></td></tr>`).join("")}</table>`;
 }
-fP.addEventListener("input",calcProduto);
+fP.addEventListener("input",e=>{if(e.target===fP.tempoTotal)prodArq=null;calcProduto()});
 fP.addEventListener("change",e=>{const el=e.target;if((el.name==="tempoTotal"||el.name==="maoMin")&&el.value.trim()&&!(lerMin(el.value)>0))status("não entendi o tempo “"+el.value+"”: use como o fatiador mostra, ex.: 8m9s",true)});
 fP.addEventListener("change",calcProduto);
 /* Foto do produto (1.18.0): reduzida no aparelho para até 600 px (JPEG) e guardada como texto (data URL) no próprio produto. */
@@ -1329,7 +1346,7 @@ window.enviarProd=async id=>{const p=D.produtos.find(x=>x.id===id);if(!p)return;
     if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:txt});return}}catch(e){if(e.name==="AbortError")return}}
   window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank")};
 function limparProduto(){
-  fP.reset();fP.id.value="";prodFoto=null;mostrarFoto();
+  fP.reset();fP.id.value="";prodFoto=null;prodArq=null;prodUm=null;mostrarFoto();
   $("#pImp").innerHTML=D.impressoras.map(i=>`<option value="${i.id}">${esc(i.nome)}</option>`).join("")||'<option value="">(cadastre em Config)</option>';
   prodFil=[{id:D.filamentos[0]?.id||"",q:0}];
   $("#pTitulo").textContent="🧮 Novo produto";rowsFil();calcProduto();
@@ -1368,7 +1385,7 @@ function carregarProduto(p,copia){
   {const un=Math.max(1,Math.round(+q.unidades||1)); // mostra os materiais da mesa inteira (1 peça × peças por impressão)
    prodFil=[...(q.filamentos||[]).map(f=>({id:f.filamentoId,q:r2(f.g*un)})),...(p.insumos||[]).map(x=>({id:x.insumoId,q:r2(x.qtd*un)}))]}
   if(!prodFil.length)prodFil=[{id:D.filamentos[0]?.id||"",q:0}];
-  prodFoto=p.foto||null;mostrarFoto();
+  prodFoto=p.foto||null;mostrarFoto();prodArq=p.arq||null;prodUm=p.um?JSON.parse(JSON.stringify(p.um)):null;
   $("#pTitulo").textContent=copia?"🧮 Novo produto (cópia)":"✏️ Editando "+p.nome;
   $("#pCancelar").textContent=copia?"✕ Cancelar":"✕ Cancelar edição";$("#pCancelarTopo").hidden=false;$("#pLado").hidden=false;
   fP.pecasEst.value=copia?"":Math.max(0,pecasProntas()[p.id]||0)||"";
@@ -1386,12 +1403,13 @@ function renderProdutos(){
   const q=norm($("#pBusca").value), PE=pecasProntas(), LP=lotesPecas();
   const custoPronto=id=>{const A=(LP[id]||[]).filter(l=>l.resto>1e-6),n=soma(A,l=>l.resto);return n>0?soma(A,l=>l.resto*l.custo)/n:0};
   const L=D.produtos.filter(p=>!q||norm(p.nome+" "+p.categoria).includes(q));
-  $("#pLista").innerHTML=L.length?L.map(p=>{const c=custoProduto(p),pr=precoDe(p),l=pr-c.unit;return`<div class="pcard">
+  $("#pLista").innerHTML=L.length?L.map(p=>{const c=custoProduto(p),pr=precoDe(p),l=pr-c.unit,um=temUm(p,c)&&custoQtd(p,1);return`<div class="pcard">
     ${p.foto?`<img class="foto" src="${p.foto}" alt="${esc(p.nome)}" onclick="verFoto('${p.id}')" loading="lazy">`:""}
-    <div class="l1"><b>${esc(p.nome)}</b>${p.categoria?`<span class="tag">${esc(p.categoria)}</span>`:""}${PE[p.id]>0?`<span class="tag ok" title="Peças prontas em estoque (custo real da produção)">📦 ${num(PE[p.id],0)} prontas · ${brl(custoPronto(p.id))} cada</span>`:""}${+p.minPronto>0&&(PE[p.id]||0)<+p.minPronto?`<span class="tag aberto" title="Abaixo do mínimo de peças prontas">🔔 produzir: tem ${num(Math.max(0,PE[p.id]||0),0)} de ${num(p.minPronto,0)}</span>`:""}${(p.filamentos||[]).some(f=>!filamentoDe(f.filamentoId))?'<span class="tag aberto" title="O filamento deste produto foi apagado: o custo do filamento está saindo R$ 0">⚠️ filamento apagado: toque em Editar e escolha de novo</span>':""}</div>
+    <div class="l1"><b>${esc(p.nome)}</b>${p.categoria?`<span class="tag">${esc(p.categoria)}</span>`:""}${p.arq?`<span class="tag ok" title="Tempo e gramas da mesa lidos do arquivo do fatiador: ${esc(p.arq)}">📂 arquivo</span>`:""}${um?`<span class="tag ok" title="Tem o arquivo de 1 peça sozinha: ${esc(p.um.arq||"")}">📂 1 peça</span>`:""}${PE[p.id]>0?`<span class="tag ok" title="Peças prontas em estoque (custo real da produção)">📦 ${num(PE[p.id],0)} prontas · ${brl(custoPronto(p.id))} cada</span>`:""}${+p.minPronto>0&&(PE[p.id]||0)<+p.minPronto?`<span class="tag aberto" title="Abaixo do mínimo de peças prontas">🔔 produzir: tem ${num(Math.max(0,PE[p.id]||0),0)} de ${num(p.minPronto,0)}</span>`:""}${(p.filamentos||[]).some(f=>!filamentoDe(f.filamentoId))?'<span class="tag aberto" title="O filamento deste produto foi apagado: o custo do filamento está saindo R$ 0">⚠️ filamento apagado: toque em Editar e escolha de novo</span>':""}</div>
     <div class="l3">${fmtTempo(c.horas)} · ${num(c.gramas)} g${(p.insumos||[]).filter(x=>insumoDe(x.insumoId)).map(x=>` · ${num(x.qtd,0)} ${esc(insumoDe(x.insumoId).nome)}`).join("")}${c.un>1?` · ${c.un} por impressão`:""}</div>
-    <div class="nums"><div><small>Custo${c.un>1?" 1 peça":""}</small><b>${brl(c.unit)}</b></div><div><small>Preço${p.precoVenda==null?" sug.":""}</small><b>${brl(pr)}</b></div><div><small>Lucro</small><b class="${l>=0?"lucro":"taxa"}">${brl(l)}</b></div></div>
+    <div class="nums"><div><small>Custo${c.un>1?" cada (mesa cheia)":""}</small><b>${brl(c.unit)}</b></div><div><small>Preço${p.precoVenda==null?" sug.":""}</small><b>${brl(pr)}</b></div><div><small>Lucro</small><b class="${l>=0?"lucro":"taxa"}">${brl(l)}</b></div></div>
     ${c.un>1?`<div class="l3">🧊 Mesa com ${c.un}: custo <b>${brl(c.unit*c.un)}</b> · venda <b>${brl(pr*c.un)}</b> · lucro <b class="${l>=0?"lucro":"taxa"}">${brl(l*c.un)}</b> · ${num(c.gramas/c.un,1)} g por peça</div>`:""}
+    ${um?`<div class="l3">🔹 Só 1 peça: ${fmtTempo(um.horasQ)} · custo <b>${brl(um.unit)}</b> · lucro <b class="${pr-um.unit>=0?"lucro":"taxa"}">${brl(pr-um.unit)}</b></div>`:""}
     ${detalhesProd(p)?`<div class="det">${esc(detalhesProd(p))}</div>`:""}
     <div class="l3">Margem ${pct(pr?l/pr:0)} do preço · ${vend[p.id]?`${num(vend[p.id],0)} vendidos`:"nenhum vendido"}${p.obs?` · ${esc(p.obs)}`:""}</div>
     <div class="acts"><button class="btn sm sec2" onclick="enviarProd('${p.id}')" title="Mandar foto, detalhes e preço ao cliente">📤 Enviar</button><button class="btn sm sec2" onclick="editarProd('${p.id}')">Editar</button><button class="btn sm sec2" onclick="porNaFila('${p.id}')" title="Planejar: o lote entra na Fila de produção">▶ Pôr na fila</button><button class="btn sm sec2" onclick="registrarProducao('${p.id}')" title="Já imprimiu: registrar as peças no estoque">🏭 Produzi</button><button class="btn sm sec2" onclick="duplicarProd('${p.id}')">Duplicar</button><button class="btn sm del" onclick="apagar('produtos','${p.id}')">✕</button></div></div>`}).join("")
@@ -1927,10 +1945,10 @@ const rgbDe=h=>{h=String(h||"").replace("#","");return h.length>=6?[0,2,4].map(i
 const filDaCor=hex=>{const lem=(LS.get("corMat")||{})[hex];if(lem&&filamentoDe(lem))return lem;
   const a=rgbDe(hex);let melhor="",d0=1e9;D.filamentos.forEach(f=>{const b=rgbDe(corDe(f)),d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<d0){d0=d;melhor=f.id}});return melhor};
 /* Monta o botão e a conferência dentro de "box". aplicar({min, mat:[{id,g}], foto}) recebe os números das placas marcadas. */
-function fatiador(box,aplicar,comFoto){
-  box.innerHTML=`<label class="btn sm sec2" style="cursor:pointer">📂 Ler arquivo do fatiador (.gcode.3mf)<input type="file" accept=".3mf" hidden></label>
-    <span class="muted" style="font-size:.85rem"> preenche tempo e gramas; as peças você informa</span><div class="fatRes"></div>`;
-  const res=box.querySelector(".fatRes");let placas=[],urls=[];
+function fatiador(box,aplicar,comFoto,rotulo,dica){
+  box.innerHTML=`<label class="btn sm sec2" style="cursor:pointer">${rotulo||"📂 Ler arquivo do fatiador (.gcode.3mf)"}<input type="file" accept=".3mf" hidden></label>
+    <span class="muted" style="font-size:.85rem"> ${dica||"preenche tempo e gramas; as peças você informa"}</span><div class="fatRes"></div>`;
+  const res=box.querySelector(".fatRes");let placas=[],urls=[],arqNome="";
   const limpa=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[];res.innerHTML=""};
   const marcadas=()=>placas.filter((p,i)=>res.querySelector(`[data-fpl="${i}"]`)?.checked);
   const gg=g=>num(g,2)+" g",conta=()=>{const L=marcadas(),cores={};L.forEach(p=>p.fil.forEach(f=>{cores[f.cor]=(cores[f.cor]||0)+f.g}));
@@ -1940,7 +1958,7 @@ function fatiador(box,aplicar,comFoto){
     res.querySelector(".fatCores").innerHTML=Object.entries(cores).map(([c,g])=>{const sel=ant[c]??filDaCor(c);return`<div class="fatCor"><span class="fatSw" style="background:${c}" title="${c}"></span>
       <b style="min-width:70px">${gg(g)}</b><select data-fcor="${c}" aria-label="Filamento da cor ${c}">${sel?"":'<option value="" selected>⚠️ escolha o filamento</option>'}${
       D.filamentos.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${esc(nomeFil(f))}</option>`).join("")}</select></div>`}).join("")};
-  box.querySelector("input[type=file]").onchange=async e=>{const a=e.target.files[0];e.target.value="";if(!a)return;limpa();
+  box.querySelector("input[type=file]").onchange=async e=>{const a=e.target.files[0];e.target.value="";if(!a)return;limpa();arqNome=a.name;
     res.innerHTML='<span class="muted">lendo o arquivo…</span>';
     try{placas=await lerFatiadorArq(a)}catch(er){res.innerHTML="";return avisar(er.message)}
     placas.forEach(p=>{if(p.img){p.url=URL.createObjectURL(p.img);urls.push(p.url)}});
@@ -1964,7 +1982,7 @@ function fatiador(box,aplicar,comFoto){
     LS.set("corMat",lem);
     let foto=null;const pf=L.find(p=>p.img);
     if(res.querySelector("[data-ffoto]")?.checked&&pf)try{foto=await reduzirFoto(pf.img)}catch{}
-    aplicar({min:soma(L,p=>p.seg)/60,mat:Object.entries(porId).map(([id,g])=>({id,g})),foto});
+    aplicar({min:soma(L,p=>p.seg)/60,mat:Object.entries(porId).map(([id,g])=>({id,g})),foto,nome:arqNome});
     limpa();status("números do fatiador preenchidos: confira as peças")})}
 let regMat=[];
 window.registrarProducao=pid=>{
@@ -1996,9 +2014,9 @@ window.registrarProducao=pid=>{
       <select data-i="${i}" data-c="id" style="flex:1;min-width:0">${md?"":'<option value="" selected>— escolha o material —</option>'}${opcoesMat(x.id)}</select>
       <input data-i="${i}" data-c="q" type="number" min="0" step="${md==="un"?1:"any"}" value="${x.q||""}" style="width:90px" aria-label="quantidade"><span class="muted">${md||"g"}</span>
       ${regMat.length>1?`<button type="button" class="btn sm del" data-rm="${i}">✕</button>`:""}</div>`}).join("")};
-  let regFoto=null;const fotoPrev=()=>{const im=$("#rgFotoPrev"),src=regFoto||prodSel()?.foto;im.hidden=!src;if(src)im.src=src};
+  let regFoto=null,regArq=null;const fotoPrev=()=>{const im=$("#rgFotoPrev"),src=regFoto||prodSel()?.foto;im.hidden=!src;if(src)im.src=src};
   $("#rgFotoArq").onchange=async e=>{const a=e.target.files[0];e.target.value="";if(!a)return;try{regFoto=await reduzirFoto(a);fotoPrev()}catch(er){avisar(er.message)}};
-  const preencher=()=>{const p=prodSel(),novo=!p;regFoto=null;fotoPrev();$("#rgNomeL").hidden=$("#rgCatL").hidden=!novo;$("#rgAtuL").style.display=novo?"none":"flex";
+  const preencher=()=>{const p=prodSel(),novo=!p;regFoto=null;regArq=null;fotoPrev();$("#rgNomeL").hidden=$("#rgCatL").hidden=!novo;$("#rgAtuL").style.display=novo?"none":"flex";
     if(novo){regMat=[{id:D.filamentos[0]?.id||"",q:0}];f("qtd").value=1;f("tot").value=f("mao").value="";$("#rgPreco").value="";$("#rgMin").value=""}
     else{const un=Math.max(1,Math.round(+p.unidades||1)),imp=impressoraDe(p.impressoraId)||D.impressoras[0]||{};
       f("qtd").value=un;f("tot").value=fmtHMS(+(p.preparoMin??imp.preparoMin??0)+((+p.horas||0)*60+(+p.minutos||0))*un);f("mao").value=+p.maoMin?fmtHMS(+p.maoMin):"";
@@ -2014,13 +2032,13 @@ window.registrarProducao=pid=>{
     $("#rgRes").innerHTML=`⏱️ ${fmtTempo(g.horas)} de impressão · custo desta produção <b>${brl(g.total)}</b><br>
       <b>${num(g.qtd,0)} peças a ${brl(g.custoUn)} cada</b> · venda ${brl(pr)} · lucro <b class="${pr-g.custoUn>=0?"lucro":"taxa"}">${brl(pr-g.custoUn)}</b> por peça`+
       (prodSel()?` <span class="muted">(no catálogo hoje: ${brl(custoProduto(prodSel()).unit)})</span>`:"")};
-  $("#rgProd").onchange=preencher;$("#fReg").addEventListener("input",calc);
-  $("#rgMat").addEventListener("input",e=>{const el=e.target,x=regMat[el.dataset.i];if(!x)return;if(el.dataset.c==="q")x.q=+el.value||0;calc()});
+  $("#rgProd").onchange=preencher;$("#fReg").addEventListener("input",e=>{if(e.target===f("tot"))regArq=null;calc()}); // 1.46.0: digitou → não é mais o do arquivo
+  $("#rgMat").addEventListener("input",e=>{const el=e.target,x=regMat[el.dataset.i];if(!x)return;if(el.dataset.c==="q"){x.q=+el.value||0;if(filamentoDe(x.id))regArq=null}calc()});
   $("#rgMat").addEventListener("change",e=>{const el=e.target,x=regMat[el.dataset.i];if(!x||el.dataset.c!=="id")return;x.id=el.value;linhas();calc()});
   $("#rgMat").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;regMat.splice(+i,1);linhas();calc()});
   $("#rgAddMat").onclick=()=>{regMat.push({id:"",q:0});linhas();calc()};
   preencher();
-  fatiador($("#rgFat"),({min,mat,foto})=>{f("tot").value=fmtHMS(min);
+  fatiador($("#rgFat"),({min,mat,foto,nome})=>{f("tot").value=fmtHMS(min);regArq=nome||"arquivo";
     regMat=[...mat.map(m=>({id:m.id,q:m.g})),...regMat.filter(x=>insumoDe(x.id))];linhas();
     if(foto){regFoto=foto;fotoPrev()}calc();f("qtd").focus()},true);
   $("#rgOk").onclick=()=>{let p=prodSel();const{g}=ler(),preco=$("#rgPreco").value===""?null:r2($("#rgPreco").value),data=$("#rgData").value||hoje();
@@ -2030,9 +2048,9 @@ window.registrarProducao=pid=>{
     if(!p){p={id:novoId("p"),nome:nomeProprio($("#rgNome").value.trim()),categoria:$("#rgCat").value.trim(),impressoraId:D.impressoras[0]?.id||"",
         ...g.receita,extras:0,falhaPct:null,margemPct:null,precoVenda:preco,obs:"",tamanho:"",espessura:"",detalhes:""};
       if(D.produtos.some(x=>norm(x.nome)===norm(p.nome)))return avisar(`Já existe um produto chamado "${p.nome}". Escolha ele na lista.`);
-      if(regFoto)p.foto=regFoto;
+      if(regFoto)p.foto=regFoto;if(regArq)p.arq=regArq;
       D.produtos.push(p);D.produtos.sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"))}
-    else if($("#rgAtu").checked){Object.assign(p,g.receita);if(preco!=null)p.precoVenda=preco}
+    else if($("#rgAtu").checked){Object.assign(p,g.receita);if(regArq)p.arq=regArq;else delete p.arq;if(preco!=null)p.precoVenda=preco}
     else if(preco!=null)p.precoVenda=preco;
     if(regFoto)p.foto=regFoto;
     p.minPronto=$("#rgMin").value===""?null:Math.max(0,Math.round(+$("#rgMin").value));
@@ -2098,7 +2116,10 @@ const ETAPA={fila:["Na fila",""],imprimindo:["Imprimindo","ok"],pronto:["Pronto 
    preparo + qtd × tempo de 1 peça (em horas). Ex.: 6m55s + 10 × 8m9s = 1h28m25s. */
 function tempoInfo(x){const p=x.produtoId&&D.produtos.find(q=>q.id===x.produtoId);if(!p)return null;const c=custoProduto(p),q=Math.max(1,+x.qtd||1),mesas=Math.ceil(q/c.un);
   if(c.tPeca==null)return{mesas,h:mesas*c.horas,txt:`${mesas} impressão(ões) × ${fmtHMS(c.horas*60)}`};
-  const mp=c.hMao/c.un, h=c.prep+q*c.tPeca+q*mp;
+  const mp=c.hMao/c.un;
+  if(temUm(p,c)){const cq=custoQtd(p,q),h=cq.horasQ+q*mp,ch=Math.floor(q/c.un),r=q%c.un; // 1.46.0: mesas cheias + uma mesa menor com o resto
+    return{mesas,h,txt:[ch?`${ch} mesa(s) cheia(s) × ${fmtHMS(c.horas*60)}`:"",r?`1 mesa com ${r} peça(s) ${fmtHMS(restoUm(p,c,r).min)}`:""].filter(Boolean).join(" + ")+(mp?` + ${num(q,0)} × manual ${fmtHMS(mp*60)}`:"")}}
+  const h=c.prep+q*c.tPeca+q*mp;
   return{mesas,h,txt:`preparar ${fmtHMS(c.prep*60)} (1 vez) + ${num(q,0)} × modelo ${fmtHMS(c.tPeca*60)}`+(mp?` + ${num(q,0)} × manual ${fmtHMS(mp*60)}`:"")+
     ` = ${fmtHMS(c.prep*60)} + ${fmtHMS(q*c.tPeca*60)}`+(mp?` + ${fmtHMS(q*mp*60)}`:"")}}
 // 1.41.1: horas → "dd:hh:mm" (ex.: 99h53 = 04:03:53)
@@ -2833,7 +2854,19 @@ const fifoTxt=(id,g)=>g>0?"usa "+custoFil(id,g).partes.map(x=>`${fmtG(x.g)} a ${
 // custo do item: as qtd peças gastam o filamento dos lotes (o mais antigo primeiro)
 function custoItemProd(p,qtd){const q=Math.max(1,+qtd||1),kg={};
   matDeProduto(p).forEach(x=>{const g=x.g*q;kg[x.f]=g>0?custoFil(x.f,g).valor/g*1000:precoKgDe(x.f)});
-  return custoProduto(p,id=>kg[id]??precoKgDe(id))}
+  return custoQtd(p,q,id=>kg[id]??precoKgDe(id))}
+/* 1.46.0: custo de q peças. Sem o arquivo de 1 peça (p.um), é o da mesa cheia ÷ peças, como antes.
+   Com ele: as mesas cheias custam o da mesa; o resto (r peças) sai numa mesa menor, com tempo e gramas entre
+   o de 1 peça sozinha e o da mesa cheia (linha reta: o que é fixo por impressão — aquecer, calibrar, limpar o bico — fica na conta). */
+function restoUm(p,c,r){const N=c.un,u=p.um,k=(r-1)/(N-1),gN={},g1={};
+  (p.filamentos||[]).forEach(f=>gN[f.filamentoId]=(gN[f.filamentoId]||0)+(+f.g||0)*N);(u.fil||[]).forEach(f=>g1[f.filamentoId]=(g1[f.filamentoId]||0)+(+f.g||0));
+  const ids=[...new Set([...Object.keys(gN),...Object.keys(g1)])],min=+u.min+(c.horas*60-u.min)*k;
+  return{min,pr:{...p,horas:0,minutos:min/r,preparoMin:0,porPeca:true,unidades:r,filamentos:ids.map(id=>({filamentoId:id,g:((g1[id]||0)+((gN[id]||0)-(g1[id]||0))*k)/r}))}}}
+const temUm=(p,c)=>c.un>1&&+p.um?.min>0;
+function custoQtd(p,qtd,pk=precoKgDe){const c=custoProduto(p,pk),q=Math.max(1,Math.round(+qtd||1));if(!temUm(p,c))return c;
+  const r=q%c.un;if(!r)return{...c,horasQ:q/c.un*c.horas};
+  const cheias=(q-r)/c.un,{pr}=restoUm(p,c,r),cr=custoProduto(pr,pk),imp=cheias*c.impressao+cr.impressao;
+  return{...c,unit:imp/q+c.extras,horasQ:cheias*c.horas+cr.horas,cheias,resto:r}}
 const sincPrecos=()=>D.filamentos.forEach(f=>{if((lotes()[f.id]||[]).length)f.precoKg=r2(precoKgDe(f.id))});
 // texto da compra: o painel não muda o preço na mão, só mostra o que vai acontecer
 function regraPrecoKg(f,valor,g){const novo=r2(valor/g*1000), saldo=estoques()[f.id]?.saldo||0;
@@ -3015,6 +3048,11 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.46.0",data:"2026-12-06",titulo:"Custo certo para poucas peças e marca 📂 do arquivo",itens:[
+    {novo:"O produto aceita um segundo arquivo do fatiador: só 1 peça sozinha. Com ele, o orçamento de menos peças que a mesa cheia usa o custo real (1 peça gasta mais tempo do que a mesa ÷ peças). Mais peças que a mesa: mesas cheias + uma menor com o resto.",
+     uso:"Produtos › Editar › 📂 Arquivo de 1 peça sozinha: exporte no fatiador o mesmo produto com 1 peça só e escolha o arquivo. A tabela “Custo de cada peça pela quantidade” mostra 1, 2, 3… peças. No orçamento, mudar a quantidade já muda o custo."},
+    {novo:"Produtos cujo tempo e gramas vieram do arquivo ganham a marca 📂 arquivo no catálogo (e 📂 1 peça, se tiver o arquivo de 1 peça). Se você digitar o tempo ou os gramas depois, a marca sai.",
+     uso:"Produtos: veja as marcas ao lado do nome. Sem 📂 = números digitados à mão."}]},
   {v:"1.45.1",data:"2026-12-03",titulo:"Material por unidade no produto",itens:[
     {novo:"Ao escolher um material por unidade (NFC, ímã, embalagem…) numa linha nova do produto, a linha mostrava “g”. Agora mostra “un” na hora. O custo já era calculado por unidade.",
      uso:"Produtos › ＋ Outro material › escolha o material: a unidade aparece ao lado da quantidade."}]},

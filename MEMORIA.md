@@ -241,7 +241,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-03, versão 1.45.1)
+## Estado atual (2026-12-06, versão 1.46.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -333,6 +333,10 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.45.1: linha nova de material no produto mostrava “g” para material por unidade (o `input` do select trocava o id antes do `change`); `atualizaFil` redesenha sempre no `change`. O custo já era por unidade.
 - 2026-12-03: no dados.json, cliente Safira (c252) passou de #013 para #014 e `proximoCliente` = 15 (o #013 fica sem uso, pedido do dono); cópia em `backup/`.
 - Expurgo por mesa (troca de cor): ainda não calculado à parte; falta um arquivo multicolorido de exemplo para conferir (o `used_g` do fatiador já inclui o expurgo de cada cor).
+- 1.46.0: arquivo de 1 peça sozinha no produto (`p.um` = {min, fil:[{filamentoId,g}] da impressão de 1 peça, arq}; `#pUmFat`/`#pUmInfo`, `prodUm`):
+  `custoQtd(p,q)` (usado por `custoItemProd` e `tempoInfo`) = mesas cheias + 1 mesa menor com o resto, tempo e gramas em linha reta entre 1 peça e a mesa (`restoUm`);
+  sem `um` (ou 1 peça por mesa) continua mesa ÷ peças. `p.arq` = nome do arquivo da mesa (some ao digitar tempo/gramas de filamento, também no Registrar produção) → tags 📂 arquivo / 📂 1 peça no catálogo.
+  Exemplo real (pokébola): 1 peça 3h45m40s/86,26 g; mesa de 3 9h51m49s/258,41 g → R$ 14,43 cada sozinha × R$ 13,80 na mesa.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -411,3 +415,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.44.0 | 2026-12-02 | Novo jeito de produzir: produto novo em Produtos; ▶ Pôr na fila (lote para estoque na Fila) e ✓ Terminou; Estoque da empresa sai do orçamento |
 | 1.45.0 | 2026-12-02 | 📂 Ler o arquivo do fatiador (.gcode.3mf com todas as placas): tempo e gramas por cor preenchidos em Produtos, Produzi e Terminou |
 | 1.45.1 | 2026-12-03 | Correção: material por unidade (NFC, ímã…) numa linha nova do produto mostrava “g”; agora mostra “un” |
+| 1.46.0 | 2026-12-06 | Arquivo de 1 peça sozinha no produto: orçamento com menos peças que a mesa usa o custo e o tempo reais (mesas cheias + uma menor com o resto); marcas 📂 arquivo e 📂 1 peça no catálogo |
