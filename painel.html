@@ -794,7 +794,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.46.1";
+const VERSAO="1.46.2";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1428,7 +1428,7 @@ function editorItens(box,aoMudar,catalogo=false){
     const IN=(D.insumos||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
     return'<option value="">— escolha o produto —</option>'+
       (!existe&&x.nome?`<option value="${x.produtoId?esc(x.produtoId):"avulso"}" selected>${esc(x.nome)} (fora do catálogo)</option>`:"")+
-      '<optgroup label="🧊 Produtos">'+D.produtos.map(p=>`<option value="${p.id}"${p.id===x.produtoId?" selected":""}>${esc(p.nome)} · ${brl(precoDe(p))}</option>`).join("")+'</optgroup>'+
+      '<optgroup label="🧊 Produtos">'+D.produtos.map(p=>`<option value="${p.id}"${p.id===x.produtoId?" selected":""}>${esc(p.nome)}</option>`).join("")+'</optgroup>'+
       // 1.41.0: embalagens e outros materiais por unidade entram no custo do orçamento
       (IN.length?'<optgroup label="📦 Embalagens e materiais">'+IN.map(u=>`<option value="ins:${u.id}"${u.id===x.insumoId?" selected":""}>${esc(u.nome)} · custo ${brl(+u.precoUn||0)}</option>`).join("")+'</optgroup>':"")+
       '<option value="__novo">＋ Cadastrar produto novo…</option>'};
@@ -1729,14 +1729,14 @@ $("#oVarios").onclick=()=>{const PE=pecasProntas();
   // 1.43.1: o que já está no orçamento aparece marcado, com a quantidade (desmarcar tira do orçamento)
   const chave=x=>x.produtoId||(x.insumoId?"ins:"+x.insumoId:""),ja={};
   edO.itens.forEach(x=>{const k=chave(x);if(k&&x.nome.trim())ja[k]=(ja[k]||0)+(+x.qtd||0)});
-  const L=[...D.produtos.slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")).map(p=>({k:p.id,nome:p.nome,foto:p.foto,sub:brl(precoDe(p))+(PE[p.id]>0?` · 📦 ${num(PE[p.id],0)} pronta${PE[p.id]===1?"":"s"}`:"")})),
+  const L=[...D.produtos.slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")).map(p=>({k:p.id,nome:p.nome,foto:p.foto,sub:PE[p.id]>0?`📦 ${num(PE[p.id],0)} pronta${PE[p.id]===1?"":"s"}`:""})),
     ...(D.insumos||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")).map(u=>({k:"ins:"+u.id,nome:u.nome,sub:`📦 embalagem / material · custo ${brl(+u.precoUn||0)}`}))];
   abrirModal(`<h2>＋ Vários produtos</h2><p class="muted" style="margin-top:0">Marque os produtos e a quantidade de cada um. Os que já estão no orçamento vêm marcados.</p>
     <input id="vrBusca" type="search" placeholder="🔎 Buscar produto" autocomplete="off" style="width:100%;margin-bottom:8px">
     <div id="vrLista" style="max-height:52vh;overflow:auto">${L.map(r=>`<div class="vrLin" data-n="${esc(norm(r.nome))}" style="display:flex;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid #eef2f7">
       <input type="checkbox" data-k="${r.k}"${ja[r.k]?" checked":""} aria-label="Marcar ${esc(r.nome)}" style="width:22px;height:22px;min-height:0;flex:none">
       ${r.foto?`<img src="${r.foto}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none">`:`<span style="width:40px;height:40px;flex:none;display:grid;place-items:center;background:#f1f5f9;border-radius:8px">${r.k.startsWith("ins:")?"📦":"🧊"}</span>`}
-      <span style="flex:1;min-width:0" data-marca="${r.k}">${esc(r.nome)}${ja[r.k]?' <span class="tag ok">✓ no orçamento</span>':""}<br><small class="muted">${r.sub}</small></span>
+      <span style="flex:1;min-width:0" data-marca="${r.k}">${esc(r.nome)}${ja[r.k]?' <span class="tag ok">✓ no orçamento</span>':""}${r.sub?`<br><small class="muted">${r.sub}</small>`:""}</span>
       <input type="number" min="1" step="1" value="${ja[r.k]||1}" data-q="${r.k}" aria-label="Quantidade de ${esc(r.nome)}" style="width:64px;flex:none"></div>`).join("")}</div>
     <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="vrOk">Pronto</button><button class="btn sec2" type="button" id="vrTodos">Marcar todos os da busca</button></div>`);
   const lista=$("#vrLista"),ck=k=>lista.querySelector(`[data-k="${k}"]`),qt=k=>Math.max(1,Math.round(+lista.querySelector(`[data-q="${k}"]`).value||1));
@@ -3053,6 +3053,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.46.2",data:"2026-12-06",titulo:"Lista de produtos do orçamento sem preço",itens:[
+    {novo:"A lista de produtos do orçamento (e a do ＋ Vários produtos) mostra só o nome: o preço depende da quantidade e aparece no campo Preço un.",
+     uso:"Orçamentos: escolha o produto, coloque a Qtd e veja o preço ao lado."}]},
   {v:"1.46.1",data:"2026-12-06",titulo:"Preço do orçamento pela quantidade",itens:[
     {novo:"No orçamento, o preço de cada peça acompanha a quantidade: com o arquivo de 1 peça, 1 Pokébola sai pelo sugerido de 1 peça e 3 pelo sugerido da mesa cheia. Produto com preço fixo continua com o preço fixo.",
      uso:"Orçamentos: escolha o produto e mude a Qtd; o preço muda junto. Se você digitar outro preço, ele fica: mudar a quantidade depois não apaga o seu valor."}]},
