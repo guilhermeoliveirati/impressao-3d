@@ -60,7 +60,7 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
   "versao": 1, "atualizado": "…", "proximoId": 10,     // ids: v vendas, d despesas, p produtos, i impressoras, f filamentos, o orçamentos, c clientes, e estoque, pc parcelamentos
   "taxas": { "Pix": 0, "Débito": 0.0137, "Crédito 1x": 0.0315, … },
   "config": { "energiaKwh": 0.95, "maoDeObraHora": 25, "horasDia": 24 /* entrega sugerida (1.43.0) */, "falhaPct": 10, "margemPct": 100, "arredondar": "90", "estoqueMinimoG": 200, "metaSobra": 0,
-              "comprador": "Gui" /* compra o material e paga a luz */, "socios": "Gui, Luan, Caique" /* vazio = pessoas do parcelamento da impressora */,
+              "comprador": "Gui" /* compra o material e paga a luz */, "socios": "Gui, Luan, Caique" /* vazio = pessoas do parcelamento da impressora */, "vendedores": "Flavia, Caique, Guilherme" /* 1.52.0 */,
               "guardarPct": 40, "reinvestirPct": 30, "sociosPct": 30, "minReinvestir": 400 /* valor de 4 filamentos (1.17.0) */ },   // dividasPct saiu na 1.13.0
   "insumos": [ { "id" /* u… */, "nome", "marca", "precoUn" /* custo de 1 un */, "precoVenda" /* venda de 1 un (1.30.0, só informativo) */ } ],   // materiais por unidade: chaveiro, ímã, embalagem (1.24.0)
   "insumoMovs": [ { "id", "data", "insumoId", "tipo": "compra" | "inicial" | "perda", "qtd", "valor", "pagoPor" /* "gui" | "empresa" (1.31.0) */ } ],
@@ -90,7 +90,7 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
                   "filamentos": [ { "filamentoId", "g" /* de 1 peça; a tela mostra da mesa (1.35.0) */ } ], "insumos": [ { "insumoId", "qtd" /* de 1 peça */ } ], "obs", "preparoMin" /* preparar + timelapse do fatiador, min; null = da impressora (1.22.0) */,
                   "foto" /* data URL JPEG até 600 px (1.18.0) */, "minPronto" /* avisar com menos peças prontas (1.40.0) */, "tamanho", "espessura", "detalhes" /* para o cliente */ } ],
   "vendas": [ { "id", "data", "cliente", "itens": [ { "produtoId"|null, "nome", "qtd", "preco", "custo" } ],
-                "frete", "cobrado", "metodo", "custo", "taxa", "lucro", "obs", "clienteId",
+                "frete", "cobrado", "metodo", "vendedor" /* quem vendeu (1.52.0) */, "custo", "taxa", "lucro", "obs", "clienteId",
                 "recebido": false /* cliente ainda deve; sem o campo = recebido */, "sinal", "repassado" /* parte do material já entregue ao comprador */ } ],
                 // cada item pode ter "mat": [ { "f": filamentoId, "g": gramas POR UNIDADE } ] — usado pelo estoque
                 // e "ins": [ { "i": insumoId, "q": unidades POR UNIDADE vendida } ] — estoque dos materiais por unidade (1.24.0); item só de embalagem/material: "insumoId", sem produtoId (1.41.0)
@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-07, versão 1.51.0)
+## Estado atual (2026-12-07, versão 1.52.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -371,6 +371,9 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.51.0 (pedido do dono, "Resumo confuso"): Resumo em abas (`abaResumo`, `p3d.resumoAba`; painéis `[data-rp]` mes/gui/cx/ano). Mês: `fraseMes` (fechou positivo/negativo e por quê), 4 KPIs, cascata `#rCasc`
   (linhas `<details>` com barra; `detCustos`/`detDespesas` abrem em "ver detalhe"; textos sem "prioridade N"), Contas do mês e "Para onde foi o dinheiro" fechado (`#rDestSum`). `#tResumo` continua calculado, escondido.
   Dinheiro do Gui: KPIs + barra (`#guiBarra`), um aviso de "falta entregar", compras em duas listas fechadas (`#guiFalta`, `#guiOk`). Caixinhas: saída e lista de saídas em `<details>`. Ano: tocar no mês volta à aba Mês.
+- 1.52.0 (pedido do dono): vendedor na venda (`venda.vendedor`; lista `config.vendedores` em texto com vírgulas, padrão "Flavia, Caique, Guilherme", Config › Divisão do dinheiro).
+  Botões "Quem vendeu" (`#vVend`, `chipsVendedor`), obrigatório quando há lista; o último fica lembrado no aparelho (`p3d.vendedor`). Lista de vendas mostra o nome e totais por vendedor (`porVendedor`);
+  Resumo › Mês ganhou "🧑‍💼 Vendas por vendedor" (`#tVend`); Excel do mês com a coluna Vendedor. Vendas antigas ficam "Sem vendedor".
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -462,3 +465,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.50.2 | 2026-12-07 | Orçamento: tocar num preço da escada também troca o preço do item |
 | 1.50.3 | 2026-12-07 | Correção: lucro de 1 peça sozinha (cartão e tabela por quantidade) com o preço daquela quantidade, não o da mesa cheia |
 | 1.51.0 | 2026-12-07 | Resumo em abas (Mês, Dinheiro do Gui, Caixinhas, Ano): frase do mês, 4 números, cascata com barras e detalhes fechados; Gui com um número por assunto e listas fechadas |
+| 1.52.0 | 2026-12-07 | Vendedor na venda (Flavia, Caique, Guilherme; lista em Config): botões “Quem vendeu”, nome na lista, totais por vendedor no mês e no Resumo, coluna no Excel |

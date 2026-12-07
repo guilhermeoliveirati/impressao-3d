@@ -457,6 +457,8 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
       <label>Frete / entrega cobrado (R$) <span class="muted">já incluso no valor cobrado</span><input name="frete" type="number" step="0.01" min="0" value="0"></label>
       <label style="display:none">Pagamento<select name="metodo" id="selMetodo"></select></label>
       <div class="chips" id="vChips" style="grid-column:1/-1"></div>
+      <input type="hidden" name="vendedor" value="">
+      <div class="chips" id="vVend" style="grid-column:1/-1"></div>
       <label style="grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" name="recebido" checked style="min-height:0;width:20px;height:20px"> Já recebi tudo do cliente <span class="muted">(desmarque se ele ainda vai pagar)</span></label>
       <label id="vEstLinha" hidden style="grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" name="usaEst" checked style="min-height:0;width:20px;height:20px"> 📦 Tirar das peças prontas do estoque <span class="muted" id="vEstTxt"></span></label>
       <div class="calc" id="vDest" style="grid-column:1/-1"></div>
@@ -717,6 +719,10 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
       <div class="scroll"><table id="tDestV"></table></div>
       <p class="muted" id="rDestObs"></p>
     </details>
+    <details class="card rDet" style="max-width:640px">
+      <summary><b>🧑‍💼 Vendas por vendedor</b><span class="muted" id="rVendSum"></span></summary>
+      <table id="tVend" class="resumo"></table>
+    </details>
   </div>
 
   <div data-rp="gui" hidden>
@@ -799,6 +805,7 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
     <form class="f" id="fCfg2" onsubmit="return false">
       <label>Quem compra o material e paga a luz<input data-c="comprador" type="text" placeholder="Gui"></label>
       <label>Sócios (separe por vírgula)<input data-c="socios" type="text" placeholder="Gui, Luan, Caique"></label>
+      <label>🧑‍💼 Vendedores (separe por vírgula)<input data-c="vendedores" type="text" placeholder="Flavia, Caique, Guilherme"></label>
       <label>🐷 Guardar, empresa (%)<input data-c="guardarPct" type="number" step="1" min="0"></label>
       <label>🔁 Reinvestir, empresa (%)<input data-c="reinvestirPct" type="number" step="1" min="0"></label>
       <label>👥 Sócios (%)<input data-c="sociosPct" type="number" step="1" min="0"></label>
@@ -903,7 +910,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.51.0";
+const VERSAO="1.52.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1129,7 +1136,7 @@ function normalizar(){
   D.versao??=1;D.proximoId??=1;
   D.taxas??={...TAXAS_PADRAO};
   D.config={energiaKwh:0.95,maoDeObraHora:25,falhaPct:10,margemPct:100,arredondar:"90",estoqueMinimoG:200,metaSobra:0,
-    comprador:"Gui",socios:"",guardarPct:40,reinvestirPct:30,sociosPct:30,minReinvestir:400,...(D.config||{})};
+    comprador:"Gui",socios:"",vendedores:"Flavia, Caique, Guilherme",guardarPct:40,reinvestirPct:30,sociosPct:30,minReinvestir:400,...(D.config||{})};
   delete D.config.dividasPct; // 1.13.0: "pagar dívidas" virou a parte dos sócios
   D.reembolsos??=[]; // pagamentos ao Gui de outra fonte (não das vendas)
   D.insumos??=[];     // outros materiais contados por unidade: chaveiro, ímã, embalagem… (1.24.0)
@@ -1684,9 +1691,14 @@ function chipsPagamento(){
 $("#vChips").addEventListener("click",e=>{const n=e.target.dataset?.m;if(!n)return;
   fV.metodo.value=n==="Crédito"?(fV.metodo.value.startsWith("Crédito")?fV.metodo.value:"Crédito 1x"):n;calcVenda()});
 $("#vChips").addEventListener("change",e=>{if(e.target.id==="vParc"){fV.metodo.value=e.target.value;calcVenda()}});
+/* 1.52.0: quem vendeu (config.vendedores); o último escolhido fica lembrado neste aparelho */
+const vendedores=()=>String(D.config.vendedores||"").split(",").map(x=>x.trim()).filter(Boolean);
+function chipsVendedor(){const m=fV.vendedor.value,L=vendedores();if(m&&!L.includes(m))L.push(m);
+  $("#vVend").innerHTML=L.length?'<span class="rot">Quem vendeu</span>'+L.map(n=>`<button type="button" class="chip${m===n?" on":""}" data-vd="${esc(n)}">${esc(n)}</button>`).join(""):""}
+$("#vVend").addEventListener("click",e=>{const n=e.target.dataset?.vd;if(n==null)return;fV.vendedor.value=fV.vendedor.value===n?"":n;chipsVendedor()});
 let cobradoManual=false, orcEmVenda=null;
 function calcVenda(){
-  chipsPagamento();
+  chipsPagamento();chipsVendedor();
   const IT=aplicaEstoque(edV.itens,fV.id.value||"__nova",fV.usaEst.checked); // 1.37.0: peças prontas levam o custo do lote
   const sub=r2(soma(edV.itens,x=>x.qtd*x.preco)), custo=r2(soma(IT,x=>x.qtd*x.custo)), frete=+fV.frete.value||0;
   if(!cobradoManual)fV.cobrado.value=r2(sub+frete);
@@ -1709,7 +1721,7 @@ fV.addEventListener("input",e=>{
 });
 fV.cobrado.addEventListener("input",()=>calcVenda());
 $("#vInfoLinha").onclick=()=>{const box=$("#vInfo");box.hidden=!box.hidden;$("#vInfoBtn").setAttribute("aria-expanded",!box.hidden)};
-function limparVenda(){fV.reset();fV.id.value="";fV.data.value=hoje();fV.metodo.value="Pix";cobradoManual=false;edV.set([]);
+function limparVenda(){fV.reset();fV.id.value="";fV.data.value=hoje();fV.metodo.value="Pix";fV.vendedor.value=vendedores().includes(LS.get("vendedor"))?LS.get("vendedor"):"";cobradoManual=false;edV.set([]);
   orcEmVenda=null;$("#vOrc").hidden=true;$("#vTitulo").textContent="Nova venda";travarVenda(false);calcVenda()}
 // itens da venda vinda do orçamento ficam travados: o orçamento já tem produto, quantidade, valor e o filamento do produto
 const travarVenda=b=>{edV.travar(b);$("#vAddItem").hidden=!!b};
@@ -1717,13 +1729,14 @@ $("#vCancelar").onclick=()=>limparVenda();
 fV.onsubmit=async e=>{e.preventDefault();
   const L=edV.validos();
   if(!L.length)return avisar("Coloque pelo menos um produto na venda.");
+  if(vendedores().length&&!fV.vendedor.value)return avisar("Escolha quem vendeu (botões “Quem vendeu”, perto do pagamento).");
   edV.set(L);const {taxa,lucro,custo}=calcVenda();
   // toda venda tem que pagar material, energia, manutenção e taxa antes de dar lucro
   if(lucro<0&&!await confirmar(`Esta venda não paga todos os custos (material, energia, manutenção, taxa): faltam ${brl(-lucro)}.\nSalvar mesmo assim?`,"Salvar mesmo assim",true))return;
   const ant=D.vendas.find(x=>x.id===fV.id.value);
   const v={id:fV.id.value||novoId("v"),data:fV.data.value,cliente:nomeProprio(fV.cliente.value),clienteId:garantirCliente(fV.cliente.value).id,
     itens:L.map(x=>({produtoId:x.produtoId||null,nome:x.nome.trim(),qtd:+x.qtd||1,preco:r2(x.preco),custo:r2(x.custo),...(matDoItem(x).length?{mat:matDoItem(x)}:{}),...(insGravar(x).length?{ins:insGravar(x)}:{}),...(x.insumoId?{insumoId:x.insumoId}:{}),...(x.detalhe?{detalhe:x.detalhe}:{}),...(x.partes?{partes:x.partes}:{}),...(x.custoCat!=null?{custoCat:x.custoCat}:{})})),
-    frete:r2(fV.frete.value),cobrado:r2(fV.cobrado.value),metodo:fV.metodo.value,custo,taxa,lucro,recebido:fV.recebido.checked,repassado:!!ant?.repassado,obs:ant?.obs||""};
+    frete:r2(fV.frete.value),cobrado:r2(fV.cobrado.value),metodo:fV.metodo.value,...(fV.vendedor.value?{vendedor:fV.vendedor.value}:{}),custo,taxa,lucro,recebido:fV.recebido.checked,repassado:!!ant?.repassado,obs:ant?.obs||""};
   // peças prontas (1.34.0): as unidades que existem no estoque saem dele (item.est); o material só é descontado das que faltaram
   // 1.37.0: com o custo do lote de cada peça (o mais antigo primeiro)
   v.itens=aplicaEstoque(v.itens,v.id,fV.usaEst.checked);v.custo=r2(soma(v.itens,x=>x.qtd*x.custo));v.lucro=r2(v.cobrado-v.custo-v.taxa);
@@ -1732,7 +1745,7 @@ fV.onsubmit=async e=>{e.preventDefault();
   $("#vMes").value=v.data.slice(0,7);
   // venda feita a partir de um orçamento: o orçamento fica aprovado e ligado à venda
   if(orcEmVenda){const o=D.orcamentos.find(x=>x.id===orcEmVenda);if(o){o.status="aprovado";o.vendaId=v.id;delete o.etapa;if(+o.sinal)v.sinal=o.sinal}}
-  despesasDaVenda(v);
+  despesasDaVenda(v);if(v.vendedor)LS.set("vendedor",v.vendedor);
   salvar();limparVenda();renderVendas();status("venda salva · gastos de produção lançados em Despesas");
 };
 /* Para onde vai o dinheiro das vendas (1.13.0; ordem da 1.34.0). Em ordem de data, cada venda entrega o que recebeu (cobrado − taxa):
@@ -1824,23 +1837,26 @@ const aReceber=v=>r2(v.cobrado-(+v.sinal||0));
 const tagReceber=v=>v.recebido===false?` <span class="tag aberto">a receber ${brl(aReceber(v))}</span>`:"";
 window.recebi=id=>{D.vendas.find(x=>x.id===id).recebido=true;salvar();render();status("venda marcada como recebida")};
 const descItens=v=>(v.itens||[]).map(x=>`${num(x.qtd,0)}× ${x.nome}`).join(", ");
+const porVendedor=L=>{const m={};L.forEach(v=>{const k=v.vendedor||"Sem vendedor";(m[k]??={n:0,f:0,l:0});m[k].n++;m[k].f+=v.cobrado;m[k].l+=v.lucro});
+  return Object.entries(m).sort((a,b)=>b[1].f-a[1].f)};
+const porVendedorTxt=L=>{const E=porVendedor(L);return E.length&&!(E.length===1&&E[0][0]==="Sem vendedor")?"<br>🧑‍💼 "+E.map(([k,x])=>`${esc(k)}: ${x.n} · <b>${brl(x.f)}</b>`).join(" · "):""};
 function renderVendas(){
   const mes=$("#vMes").value, q=norm($("#vBusca").value);
   const L=D.vendas.filter(v=>q?norm(v.cliente+" "+descItens(v)).includes(q):v.data.startsWith(mes));
   const s=L.reduce((t,v)=>(t.f+=v.cobrado,t.l+=v.lucro,t.t+=v.taxa,t.c+=v.custo||0,t.p+=qtdItens(v),t),{f:0,l:0,t:0,c:0,p:0});
-  $("#vResumo").innerHTML=`${L.length} vendas · ${num(s.p,0)} peças · Faturamento <b>${brl(s.f)}</b> · Custo ${brl(s.c)} · Taxas ${brl(s.t)} · Lucro <b>${brl(s.l)}</b>`+(q?" · busca em todos os meses":"");
+  $("#vResumo").innerHTML=`${L.length} vendas · ${num(s.p,0)} peças · Faturamento <b>${brl(s.f)}</b> · Custo ${brl(s.c)} · Taxas ${brl(s.t)} · Lucro <b>${brl(s.l)}</b>`+(q?" · busca em todos os meses":"")+porVendedorTxt(L);
   $("#tVendas").innerHTML=`<tr><th>Data</th><th>Cliente</th><th>Itens</th><th class="n">Cobrado</th><th>Pagamento</th><th class="n">Custo</th><th class="n">Taxa</th><th class="n">Lucro</th><th></th></tr>`+
-    L.slice().reverse().map(v=>`<tr><td>${fmtData(v.data)}</td><td>${esc(v.cliente)}${tagReceber(v)}</td><td style="white-space:normal;min-width:200px">${esc(descItens(v))}${v.frete?` <span class="muted">+ frete ${brl(v.frete)}</span>`:""}</td><td class="n"><b>${brl(v.cobrado)}</b></td><td>${esc(v.metodo)}</td><td class="n">${brl(v.custo)}</td><td class="n">${brl(v.taxa)}</td><td class="n lucro">${brl(v.lucro)}</td>
+    L.slice().reverse().map(v=>`<tr><td>${fmtData(v.data)}</td><td>${esc(v.cliente)}${tagReceber(v)}${v.vendedor?`<div class="muted" style="font-size:.8rem">🧑‍💼 ${esc(v.vendedor)}</div>`:""}</td><td style="white-space:normal;min-width:200px">${esc(descItens(v))}${v.frete?` <span class="muted">+ frete ${brl(v.frete)}</span>`:""}</td><td class="n"><b>${brl(v.cobrado)}</b></td><td>${esc(v.metodo)}</td><td class="n">${brl(v.custo)}</td><td class="n">${brl(v.taxa)}</td><td class="n lucro">${brl(v.lucro)}</td>
     <td>${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""} `:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> <button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button> <button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></td></tr>`).join("");
   $("#vCards").innerHTML=L.slice().reverse().map(v=>`<div class="vcard">
     <div class="l1"><b>${esc(v.cliente)}${tagReceber(v)}</b><span class="muted">${fmtData(v.data)}</span></div>
-    <div class="l2"><span class="big">${brl(v.cobrado)}</span><span class="tag">${esc(v.metodo)}</span></div>
+    <div class="l2"><span class="big">${brl(v.cobrado)}</span><span class="tag">${esc(v.metodo)}</span>${v.vendedor?`<span class="tag">🧑‍💼 ${esc(v.vendedor)}</span>`:""}</div>
     <div class="l3">${esc(descItens(v))}${v.frete?` · frete ${brl(v.frete)}`:""}</div>
     <div class="l3">Custo ${brl(v.custo)}${v.taxa?` · Taxa cartão <span class="taxa">${brl(v.taxa)}</span>`:""} · Lucro <span class="lucro">${brl(v.lucro)}</span></div>
     <div class="acts">${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""}`:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> <button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button><button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></div></div>`).join("");
 }
 window.editarVenda=id=>{const v=D.vendas.find(x=>x.id===id);
-  fV.id.value=v.id;fV.cliente.value=v.cliente;fV.data.value=v.data;fV.cobrado.value=v.cobrado;fV.frete.value=v.frete||0;fV.metodo.value=v.metodo||"Pix";
+  fV.id.value=v.id;fV.cliente.value=v.cliente;fV.data.value=v.data;fV.cobrado.value=v.cobrado;fV.frete.value=v.frete||0;fV.metodo.value=v.metodo||"Pix";fV.vendedor.value=v.vendedor||"";
   edV.set(v.itens);orcEmVenda=null;$("#vOrc").hidden=true;travarVenda(D.orcamentos.some(o=>o.vendaId===v.id));fV.recebido.checked=v.recebido!==false;fV.usaEst.checked=(v.itens||[]).some(x=>+x.est>0);
   cobradoManual=true;$("#vTitulo").textContent="Editando venda de "+v.cliente;calcVenda();scrollTo({top:0,behavior:"smooth"})};
 window.apagar=async(col,id)=>{
@@ -2881,6 +2897,8 @@ function renderDestinos(mes){
     V.map(v=>{const d=F.porVenda[v.id];return`<tr><td>${fmtData(v.data)}</td><td>${esc(v.cliente)}</td><td class="n">${brl(d.caixa)}</td><td class="n">${brl(d.gui)}</td><td class="n">${brl(d.manut)}</td><td class="n">${brl(d.empresa)}</td><td class="n">${brl(d.socios)}</td>
       <td>${d.gui>0.004?(v.repassado?'<span class="tag ok">entregue</span>':`<button class="btn sm sec2" onclick="repassei('${v.id}')">🧵 Repassei</button>`):""}</td></tr>`}).join("")
     :'<tr><td class="muted">Nenhuma venda neste mês.</td></tr>';
+  {const E=porVendedor(V);$("#rVendSum").textContent=V.length?E.map(([k,x])=>`${k} ${brl(x.f)}`).join(" · "):"nenhuma venda no mês";
+   $("#tVend").innerHTML=V.length?`<tr><th>Vendedor</th><th class="n">Vendas</th><th class="n">Vendeu</th><th class="n">Lucro</th></tr>`+E.map(([k,x])=>`<tr><td>${esc(k)}</td><td class="n">${x.n}</td><td class="n"><b>${brl(x.f)}</b></td><td class="n">${brl(x.l)}</td></tr>`).join(""):'<tr><td class="muted">Nenhuma venda neste mês.</td></tr>'}
   $("#rDestSum").textContent=V.length?`${cp} ${brl(t.gui)} · 🔧 ${brl(t.manut)} · empresa ${brl(t.empresa)} · sócios ${brl(t.socios)}`:"nenhuma venda no mês";
   const falta=soma(D.vendas.filter(v=>!v.repassado),v=>F.porVenda[v.id]?.gui||0);
   renderCaixas();renderGui();
@@ -3016,9 +3034,9 @@ function montarExcel(mes){
   const V=D.vendas.filter(v=>v.data.startsWith(mes)), De=D.despesas.filter(d=>d.data.startsWith(mes));
   const wb=XLSX.utils.book_new();
   const s=V.reduce((t,v)=>(t.f+=v.cobrado,t.l+=v.lucro,t.t+=v.taxa,t.c+=v.custo||0,t.p+=qtdItens(v),t),{f:0,l:0,t:0,c:0,p:0});
-  XLSX.utils.book_append_sheet(wb,planilha([[`${nomeMes} ${ano}`],["Data","Cliente","Itens","Peças","Custo produção","Valor cobrado","Pagamento","Porcentagem","Taxa","Lucro"],
-    ...V.map(v=>[fmtData(v.data),v.cliente,descItens(v),qtdItens(v),v.custo,v.cobrado,v.metodo,D.taxas[v.metodo]??0,v.taxa,v.lucro]),
-    [],["TOTAL","","",s.p,s.c,s.f,"","",s.t,s.l]],[11,18,40,7,14,13,14,11,11,12],[4,5,8,9],[7]),"Vendas");
+  XLSX.utils.book_append_sheet(wb,planilha([[`${nomeMes} ${ano}`],["Data","Cliente","Itens","Peças","Custo produção","Valor cobrado","Pagamento","Porcentagem","Taxa","Lucro","Vendedor"],
+    ...V.map(v=>[fmtData(v.data),v.cliente,descItens(v),qtdItens(v),v.custo,v.cobrado,v.metodo,D.taxas[v.metodo]??0,v.taxa,v.lucro,v.vendedor||""]),
+    [],["TOTAL","","",s.p,s.c,s.f,"","",s.t,s.l]],[11,18,40,7,14,13,14,11,11,12,14],[4,5,8,9],[7]),"Vendas");
   const it={};V.forEach(v=>(v.itens||[]).forEach(x=>{const a=it[x.nome]??={q:0,f:0,c:0};a.q+=x.qtd;a.f+=x.qtd*x.preco;a.c+=x.qtd*x.custo}));
   XLSX.utils.book_append_sheet(wb,planilha([["Produto","Qtd","Vendido","Custo","Lucro (antes da taxa)"],...Object.entries(it).map(([n,a])=>[n,a.q,a.f,a.c,a.f-a.c])],[30,7,13,13,18],[2,3,4]),"Produtos");
   const td=soma(De,d=>d.valor);
@@ -3559,6 +3577,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.52.0",data:"2026-12-07",titulo:"Quem vendeu",itens:[
+    {novo:"Cada venda agora diz quem vendeu: Flavia, Caique ou Guilherme. O nome aparece na lista de vendas, e o total de cada um aparece embaixo do mês e no Resumo (Vendas por vendedor).",
+     uso:"Vendas: antes de salvar, toque no nome em “Quem vendeu” (perto do pagamento). O último escolhido já vem marcado neste aparelho. Para mudar os nomes: Config › Divisão do dinheiro › Vendedores."}]},
   {v:"1.51.0",data:"2026-12-07",titulo:"Resumo mais claro, em abas",itens:[
     {novo:"O Resumo ganhou abas: Mês, Dinheiro do Gui, Caixinhas e Ano. O mês começa com uma frase dizendo se fechou positivo ou negativo e por quê, 4 números (vendeu, lucro, despesas, sobra) e “Como chegou na sobra” com uma barra em cada linha.",
      uso:"Resumo: escolha a aba no topo. Toque em “ver detalhe” no custo das peças ou nas despesas para abrir a lista."},
