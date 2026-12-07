@@ -278,7 +278,23 @@ nav .ct{display:none}
 .agenda .seg.cli{background:#ede9fe;color:#5b21b6}.agenda .seg.est{background:#e0f2fe;color:#075985}.agenda .seg.imp{background:#dcfce7;color:var(--ok)}
 .agenda .eixo{display:flex;justify-content:space-between;font-size:.72rem;color:var(--mut)}
 .agenda .lin{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--brd);font-size:.9rem;flex-wrap:wrap}
-.agenda .pt{width:9px;height:9px;border-radius:50%;flex:none}.tag.aberto{background:#fee2e2;color:var(--bad)}
+.agenda .pt{width:9px;height:9px;border-radius:50%;flex:none}
+/* 1.48.0 */
+#pRank{margin-bottom:12px;border:1px solid var(--brd);border-radius:12px;padding:8px 12px}#pRank summary{cursor:pointer;font-weight:600}
+.rk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;font-size:.9rem;margin-top:8px}
+.rk .bar{grid-column:1/-1;height:7px;background:#f1f5f9;border-radius:4px;overflow:hidden}.rk .bar i{display:block;height:100%;border-radius:4px}
+.pix{text-align:center}.pix img{width:240px;max-width:100%;image-rendering:pixelated;border:1px solid var(--brd);border-radius:10px;padding:8px;background:#fff}
+.pix textarea{width:100%;font-family:ui-monospace,monospace;font-size:.75rem;min-height:70px}
+.mlist .lin{padding:8px 0;border-top:1px solid var(--brd)}.mlist .bar{height:7px;background:#f1f5f9;border-radius:4px;overflow:hidden;margin-top:4px}.mlist .bar i{display:block;height:100%}
+.chipsel{display:flex;flex-wrap:wrap;gap:6px}.chipsel button{border:1px solid var(--brd);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;cursor:pointer;min-height:0}.chipsel button.on{background:#ede9fe;border-color:var(--acc2);color:#5b21b6;font-weight:700}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:70;background:#1d2330;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 24px rgba(15,23,42,.35);max-width:92vw}
+#toast[hidden]{display:none}
+#toast button{background:transparent;border:0;color:#c4b5fd;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;min-height:0}
+@media (max-width:900px){#toast{bottom:84px}}
+.ctab input{min-height:36px}
+/* 1.48.0: tema escuro (inverte as cores e desinverte fotos e imagens) */
+html[data-tema="escuro"]{filter:invert(.92) hue-rotate(180deg);background:#fff}
+html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="escuro"] video,html[data-tema="escuro"] .fatSw,html[data-tema="escuro"] input[type=color]{filter:invert(1) hue-rotate(180deg)}.tag.aberto{background:#fee2e2;color:var(--bad)}
 @media (max-width:900px){#modal{align-items:flex-end;padding:0}#modal .caixa{border-radius:20px 20px 0 0;max-height:88vh;padding-bottom:28px}}
 </style>
 </head>
@@ -518,9 +534,10 @@ nav .ct{display:none}
   <div class="card">
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       <h2 style="margin:0">🧊 Catálogo</h2>
-      <button type="button" class="btn sm" onclick="novoProduto()" title="Ficha do produto: o que uma mesa gasta, como o fatiador mostra">＋ Produto novo</button>
+      <span class="row" style="gap:6px"><button type="button" class="btn sm" onclick="novoProduto()" title="Ficha do produto: o que uma mesa gasta, como o fatiador mostra">＋ Produto novo</button><button type="button" class="btn sm sec2" onclick="enviarCatalogo()" title="Imagem com fotos e preços para mandar no WhatsApp ou Instagram">🖼️ Enviar catálogo</button></span>
       <label style="flex:1;max-width:320px">Buscar<input id="pBusca" placeholder="nome ou categoria"></label>
     </div>
+    <details id="pRank"><summary>🏆 Lucro por hora de impressora</summary><div id="pRankL"></div></details>
     <div class="chips" id="pFiltros" style="margin-bottom:12px"></div>
     <div class="pgrid" id="pLista"></div>
   </div>
@@ -728,6 +745,7 @@ nav .ct{display:none}
       <label>Arredondar preço sugerido<select data-c="arredondar">
         <option value="nao">Não arredondar</option><option value="1">Para cima, R$ 1</option><option value="90">Terminar em ,90</option><option value="5">Para cima, R$ 5</option></select></label>
     </form>
+    <p class="muted" id="cfgFalhaReal"></p>
     <p class="muted">Energia: veja na conta de luz (valor total ÷ kWh). Mão de obra: quanto vale uma hora do seu trabalho manual (coloque 0 se quiser que esse tempo conte como lucro).
       Perdas: impressões que falham, suportes e purga. Margem: quanto somar em cima do custo (100% = preço é o dobro do custo).</p>
   </div>
@@ -753,6 +771,27 @@ nav .ct{display:none}
     <p class="muted">Potência média imprimindo (não a da fonte): ~100 W para Bambu A1/P1, ~120–150 W para Ender e similares com mesa aquecida.
       O desgaste divide o valor da impressora pela vida útil em horas; a manutenção cobre bico, correias, PEI, graxa.
       <b>Aquecer e calibrar</b>: o tempo que ela leva antes de começar a imprimir (A1: ~7 min). Entra uma vez em cada impressão, não em cada peça.</p>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>💠 Pix</h2>
+      <form class="f" id="fCfg3" onsubmit="return false">
+        <label style="grid-column:1/-1">Chave Pix<input data-c="pixChave" type="text" placeholder="CPF, CNPJ, e-mail, +55 celular ou chave aleatória" autocomplete="off"></label>
+        <label>Nome de quem recebe<input data-c="pixNome" type="text" placeholder="como está no banco" maxlength="25"></label>
+        <label>Cidade<input data-c="pixCidade" type="text" placeholder="Mogi das Cruzes" maxlength="15"></label>
+      </form>
+      <p class="muted">Com a chave, o orçamento e a venda a receber ganham o botão <b>💠 Pix</b>: QR Code e “copia e cola” com o valor certo. Fica só no seu dados.json.</p></div>
+    <div class="card"><h2>🛍️ Canais de venda</h2><div class="scroll"><table class="ctab" id="tCanais"></table></div>
+      <button class="btn sm sec2" id="cfgAddCanal" style="margin-top:8px">＋ Canal</button>
+      <p class="muted">Taxa em % e valor fixo por venda de cada canal (Shopee, Mercado Livre, feira…). Confira as taxas atuais no próprio canal. Em Produtos aparece o preço de cada canal para receber o mesmo que no Pix.</p></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>🔧 Manutenção da impressora</h2><div id="cfgManut" class="mlist"></div>
+      <button class="btn sm sec2" id="cfgAddManut" style="margin-top:8px">＋ Tarefa</button>
+      <p class="muted">Conta as horas impressas (vendas, produção para o estoque e falhas). Ao fazer a tarefa, toque em ✓ Fiz: a contagem recomeça. Quando vence, aparece no 📋 Hoje.</p></div>
+    <div class="card"><h2>🎨 Aparência e arquivo</h2>
+      <label style="display:flex;flex-direction:column;gap:4px;max-width:260px">Tema (só neste aparelho)<select id="cfgTema"><option value="claro">☀️ Claro</option><option value="escuro">🌙 Escuro</option><option value="auto">🌓 Automático (do aparelho)</option></select></label>
+      <p id="cfgFotos" class="muted"></p>
+      <button class="btn sm sec2" id="cfgReduzFotos">📷 Deixar as fotos mais leves</button></div>
   </div>
   <div class="grid2">
     <div class="card"><h2>Taxas da maquininha</h2><table id="tTaxas"></table>
@@ -818,7 +857,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.47.1";
+const VERSAO="1.48.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -837,6 +876,10 @@ const GOOGLE={
   appId:"746748382684"};
 const driveConfigurado=()=>!!(GOOGLE.clientId&&GOOGLE.apiKey&&GOOGLE.appId);
 const LS={get(k){try{return JSON.parse(localStorage.getItem("p3d."+k))}catch{return null}},set(k,v){try{localStorage.setItem("p3d."+k,JSON.stringify(v))}catch{}}};
+/* 1.48.0: tema (só neste aparelho): claro, escuro ou automático (o do sistema) */
+const _mqEsc=window.matchMedia?.("(prefers-color-scheme: dark)");
+function aplicarTema(){const t=LS.get("tema")||"claro",esc=t==="escuro"||(t==="auto"&&_mqEsc?.matches);document.documentElement.dataset.tema=esc?"escuro":"claro"}
+aplicarTema();_mqEsc?.addEventListener?.("change",aplicarTema);
 
 const IDB={db:null,
   open(){return new Promise((ok,err)=>{const r=indexedDB.open("painel-3d",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(this.db=r.result);r.onerror=()=>err(r.error)})},
@@ -1031,6 +1074,9 @@ const novoId=p=>p+(D.proximoId++);
 // Completa o que faltar no dados.json (arquivo novo ou de versão antiga).
 const TAXAS_PADRAO={"Dinheiro":0,"Pix":0,"Débito":0.0137,"Crédito 1x":0.0315,"Crédito 2x":0.0539,"Crédito 3x":0.0612,"Crédito 4x":0.0685,"Crédito 5x":0.0757,"Crédito 6x":0.0828,"Crédito 7x":0.0899,"Crédito 8x":0.0969,"Crédito 9x":0.1038,"Crédito 10x":0.1106};
 function normalizar(){
+  D.falhas??=[]; // 1.48.0: impressões que falharam
+  D.config.canais??=[]; // 1.48.0: canais de venda (Shopee, Mercado Livre…): taxa % + valor fixo por venda
+  D.config.manut??=[{id:"m1",nome:"Limpar a placa (água e sabão)",cadaH:50,feitoH:null},{id:"m2",nome:"Lubrificar os eixos",cadaH:200,feitoH:null},{id:"m3",nome:"Limpar ou trocar o bico",cadaH:500,feitoH:null}]; // feitoH null = começa a contar de hoje
   D.versao??=1;D.proximoId??=1;
   D.taxas??={...TAXAS_PADRAO};
   D.config={energiaKwh:0.95,maoDeObraHora:25,falhaPct:10,margemPct:100,arredondar:"90",estoqueMinimoG:200,metaSobra:0,
@@ -1159,12 +1205,15 @@ function renderHoje(){const hj=hoje(),am=maisDias(1),F=filaProd(),L=[],lin=(ic,t
   F.filter(o=>!ehEstoqueOrc(o)&&o.prazo&&o.prazo<hj).forEach(o=>lin("🚨",`Pedido de <b>${esc(o.cliente)}</b> atrasado`,`era para ${fmtData(o.prazo)}${ag[o.id]?` · fica pronto ${fmtQuando(ag[o.id].fim)}`:""}`,`<button class="btn sm" onclick="avisarCli('${o.id}')">📲 Avisar cliente</button>`+verFila));
   F.filter(o=>!ehEstoqueOrc(o)&&(o.prazo===hj||o.prazo===am)&&o.etapa!=="pronto").forEach(o=>lin("📅",`Entregar ${o.prazo===hj?"hoje":"amanhã"}: <b>${esc(o.cliente)}</b>`,ag[o.id]?`fica pronto ${fmtQuando(ag[o.id].fim)}${ag[o.id].atrasa?" · ⚠️ vai atrasar":""}`:"",verFila));
   F.filter(o=>!ehEstoqueOrc(o)&&o.etapa==="pronto").forEach(o=>lin("✅",`Pedido de <b>${esc(o.cliente)}</b> pronto`,`${brl(o.valor)} · falta lançar a venda`,`<button class="btn sm" onclick="concluirProd('${o.id}')">🧾 Lançar a venda</button>`));
-  D.vendas.filter(v=>v.recebido===false).forEach(v=>lin("💰",`Receber <b>${brl(aReceber(v))}</b> de ${esc(v.cliente)}`,`venda de ${fmtData(v.data)}`,`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>`));
+  D.vendas.filter(v=>v.recebido===false).forEach(v=>lin("💰",`Receber <b>${brl(aReceber(v))}</b> de ${esc(v.cliente)}`,`venda de ${fmtData(v.data)}`,`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""}`));
   D.orcamentos.filter(o=>o.status==="aberto"&&venceEm(o)>=hj&&venceEm(o)<=am).forEach(o=>lin("📝",`Orçamento de <b>${esc(o.cliente)}</b> vence ${venceEm(o)===hj?"hoje":"amanhã"}`,brl(o.valor),`<button class="btn sm sec2" onclick="abrirMes('orcamentos');editarOrc('${o.id}')">Ver</button>`));
   const naFila=new Set(F.filter(ehEstoqueOrc).flatMap(o=>(o.itens||[]).map(x=>x.produtoId)));
   faltaPronto().forEach(x=>naFila.has(x.p.id)?lin("🔔",`Produzir <b>${esc(x.p.nome)}</b>`,`tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)} · já tem lote na fila`,verFila)
     :lin("🔔",`Produzir <b>${esc(x.p.nome)}</b>`,`tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)}`,`<button class="btn sm" onclick="porNaFila('${x.p.id}')">▶ Pôr na fila</button>`));
-  acabando().forEach(x=>lin("🧵",`<b>${esc(nomeFil(x.f))}</b> acabando`,`${fmtG(x.saldo)} no estoque`,`<button class="btn sm sec2" onclick="abrirEstoque()">Registrar compra</button>`));
+  manutStatus().filter(m=>m.falta<=0).forEach(m=>lin("🔧",`Manutenção: <b>${esc(m.nome)}</b>`,`a cada ${num(m.cadaH,0)} h · já são ${num(m.desde,0)} h`,`<button class="btn sm" onclick="manutFiz('${m.id}')">✓ Fiz</button>`));
+  const AC=new Set(acabando().map(x=>x.f.id));
+  acabando().forEach(x=>lin("🧵",`<b>${esc(nomeFil(x.f))}</b> acabando`,`${fmtG(x.saldo)} no estoque${prevFil(x.f.id)?" · "+prevFil(x.f.id).txt.replace(/^⏳ /,""):""}`,`<button class="btn sm sec2" onclick="$('#btnListaCompras').click()">🛒 Lista de compras</button>`));
+  D.filamentos.filter(f=>!AC.has(f.id)&&(prevFil(f.id)?.dias??99)<=7).forEach(f=>lin("⏳",`<b>${esc(nomeFil(f))}</b> ${prevFil(f.id).txt.replace(/^⏳ /,"")}`,`pelo consumo dos últimos 30 dias`,`<button class="btn sm sec2" onclick="abrirEstoque();setTimeout(()=>$('#btnListaCompras').click(),300)">🛒 Lista de compras</button>`));
   $("#gHoje").innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><h2 style="margin:0">📋 Hoje</h2><span class="muted">${new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})}</span></div>`+
     (L.join("")||`<div class="lin"><span class="ic">✅</span><div class="tx">Nada pendente agora.</div></div>`)+
     (A.length?`<div class="lin"><span class="ic">🖨️</span><div class="tx">Impressora ocupada até <b>${fmtQuando(A.at(-1).fim)}</b><small>${A.length} ${A.length>1?"pedidos":"pedido"} na fila</small></div><div class="bt">${verFila}</div></div>`:"")}
@@ -1320,6 +1369,8 @@ function lerProduto(){
     tamanho:fP.tamanho.value.trim(),espessura:fP.espessura.value.trim(),detalhes:D.produtos.find(x=>x.id===fP.id.value)?.detalhes||"",...(prodFoto?{foto:prodFoto}:{}),
     ...(prodArq?{arq:prodArq}:{}),...(prodUm?{um:prodUm}:{})}; // 1.46.0: arq = mesa lida do arquivo; um = 1 peça sozinha
 }
+// 1.48.0: preço no canal para receber o mesmo que no Pix: (preço + fixo) ÷ (1 − taxa)
+const precoCanal=(base,k)=>{const t=Math.min(0.95,(+k.pct||0)/100);return r2(arredondar((base+(+k.fixo||0))/(1-t)))};
 // Preço necessário em cada forma de pagamento para receber o mesmo valor do Pix.
 function precosPorPagamento(base){
   return["Pix","Débito","Crédito 1x","Crédito 3x","Crédito 6x","Crédito 10x"].filter(m=>D.taxas[m]!=null)
@@ -1362,7 +1413,9 @@ function calcProduto(){
     <div class="calc">Vendendo a <b>${brl(preco)}</b> no Pix: lucro <b class="${lucro>=0?"lucro":"taxa"}">${brl(lucro)}</b> por peça
       (${pct(preco?lucro/preco:0)} do preço${c.unit?`, ${num(preco/c.unit,2)}× o custo`:""}).</div>
     <h3>Preço por forma de pagamento <span class="muted">para receber o mesmo que no Pix</span></h3>
-    <table>${precosPorPagamento(preco).map(x=>`<tr><td>${x.m}</td><td class="n muted">${x.taxa?pct(x.taxa):""}</td><td class="n"><b>${brl(x.preco)}</b></td></tr>`).join("")}</table>`;
+    <table>${precosPorPagamento(preco).map(x=>`<tr><td>${x.m}</td><td class="n muted">${x.taxa?pct(x.taxa):""}</td><td class="n"><b>${brl(x.preco)}</b></td></tr>`).join("")}${
+      (D.config.canais||[]).filter(k=>k.nome).map(k=>`<tr><td>🛍️ ${esc(k.nome)}</td><td class="n muted">${pct((+k.pct||0)/100)}${+k.fixo?` + ${brl(+k.fixo)}`:""}</td><td class="n"><b>${brl(precoCanal(preco,k))}</b></td></tr>`).join("")}</table>
+    ${(D.config.canais||[]).length?"":`<p class="muted" style="font-size:.82rem">Vende na Shopee ou no Mercado Livre? Cadastre a taxa em Config › 🛍️ Canais de venda e o preço de cada canal aparece aqui.</p>`}`;
 }
 fP.addEventListener("input",e=>{if(e.target===fP.tempoTotal)prodArq=null;calcProduto()});
 fP.addEventListener("change",e=>{const el=e.target;if((el.name==="tempoTotal"||el.name==="maoMin")&&el.value.trim()&&!(lerMin(el.value)>0))status("não entendi o tempo “"+el.value+"”: use como o fatiador mostra, ex.: 8m9s",true)});
@@ -1370,9 +1423,9 @@ fP.addEventListener("change",calcProduto);
 /* Foto do produto (1.18.0): reduzida no aparelho para até 600 px (JPEG) e guardada como texto (data URL) no próprio produto. */
 let prodFoto=null;
 const mostrarFoto=()=>{const im=$("#pFotoPrev");im.hidden=!prodFoto;if(prodFoto)im.src=prodFoto;$("#pFotoTirar").hidden=!prodFoto};
-function reduzirFoto(arq,max=600){return new Promise((ok,err)=>{const u=URL.createObjectURL(arq),im=new Image();
+function reduzirFoto(arq,max=480,q=0.7){return new Promise((ok,err)=>{const u=URL.createObjectURL(arq),im=new Image();
   im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",0.75))};
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",q))};
   im.onerror=()=>{URL.revokeObjectURL(u);err(new Error("não consegui abrir a imagem"))};im.src=u})}
 $("#pFotoArq").onchange=async e=>{const a=e.target.files[0];e.target.value="";if(!a)return;
   try{prodFoto=await reduzirFoto(a);mostrarFoto();status(`foto pronta (${num(prodFoto.length*0.75/1024,0)} KB): toque em Salvar produto`)}catch(er){avisar(er.message)}};
@@ -1443,6 +1496,11 @@ function renderProdutos(){
   const vend={};D.vendas.forEach(v=>(v.itens||[]).forEach(x=>{if(x.produtoId)vend[x.produtoId]=(vend[x.produtoId]||0)+x.qtd}));
   const q=norm($("#pBusca").value), PE=pecasProntas(), LP=lotesPecas();
   const custoPronto=id=>{const A=(LP[id]||[]).filter(l=>l.resto>1e-6),n=soma(A,l=>l.resto);return n>0?soma(A,l=>l.resto*l.custo)/n:0};
+  // 1.48.0: ranking de lucro por hora de impressora (a impressora é o gargalo)
+  {const R=D.produtos.map(p=>({p,v:lucroHora(p)})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v),mx=Math.max(...R.map(x=>x.v),0.01);
+   $("#pRankL").innerHTML=R.length?R.map((x,i)=>{const f=x.v/mx,cor=x.v<0?"var(--bad)":f>=.66?"#16a34a":f>=.33?"#d97706":"#dc2626";
+     return`<div class="rk"><span>${i+1}. ${esc(x.p.nome)}</span><b class="${x.v<0?"taxa":""}">${brl(x.v)}/h</b><div class="bar"><i style="width:${Math.max(2,f*100).toFixed(0)}%;background:${cor}"></i></div></div>`}).join("")+
+     `<p class="muted" style="margin:8px 0 0;font-size:.82rem">Lucro da mesa cheia (preço − custo) ÷ horas da mesa. Com a impressora sempre ocupada, os de cima rendem mais por dia.</p>`:'<p class="muted">Cadastre o tempo dos produtos para ver o ranking.</p>'}
   // 1.47.0: filtros rápidos pelo que falta em cada produto
   const FP=new Set(faltaPronto().map(x=>x.p.id)),F={todos:["Todos",()=>true],arq:["📄 Sem arquivo",p=>!p.arq],um:["🔹 Sem arquivo de 1 peça",p=>Math.round(+p.unidades||1)>1&&!(+p.um?.min>0)],
     prod:["🔔 Produzir",p=>FP.has(p.id),1],foto:["📷 Sem foto",p=>!p.foto]};
@@ -1460,7 +1518,7 @@ function renderProdutos(){
     ${c.un>1?`<div class="l3">🧊 Mesa com ${c.un}: custo <b>${brl(c.unit*c.un)}</b> · venda <b>${brl(pr*c.un)}</b> · lucro <b class="${l>=0?"lucro":"taxa"}">${brl(l*c.un)}</b> · ${num(c.gramas/c.un,1)} g por peça</div>`:""}
     ${um?`<div class="l3">🔹 Só 1 peça: ${fmtTempo(um.horasQ)} · custo <b>${brl(um.unit)}</b> · lucro <b class="${pr-um.unit>=0?"lucro":"taxa"}">${brl(pr-um.unit)}</b></div>`:""}
     ${detalhesProd(p)?`<div class="det">${esc(detalhesProd(p))}</div>`:""}
-    <div class="l3">Margem ${pct(pr?l/pr:0)} do preço · ${vend[p.id]?`${num(vend[p.id],0)} vendidos`:"nenhum vendido"}${p.obs?` · ${esc(p.obs)}`:""}</div>
+    <div class="l3">Margem ${pct(pr?l/pr:0)} do preço${lucroHora(p)!=null?` · ⏱️ <b>${brl(lucroHora(p))}</b> por hora de impressora`:""} · ${vend[p.id]?`${num(vend[p.id],0)} vendidos`:"nenhum vendido"}${p.obs?` · ${esc(p.obs)}`:""}</div>
     <div class="acts"><button class="btn sm sec2" onclick="enviarProd('${p.id}')" title="Mandar foto, detalhes e preço ao cliente">📤 Enviar</button><button class="btn sm sec2" onclick="editarProd('${p.id}')">Editar</button><button class="btn sm sec2" onclick="porNaFila('${p.id}')" title="Planejar: o lote entra na Fila de produção">▶ Pôr na fila</button><button class="btn sm sec2" onclick="registrarProducao('${p.id}')" title="Já imprimiu: registrar as peças no estoque">🏭 Produzi</button><button class="btn sm sec2" onclick="duplicarProd('${p.id}')">Duplicar</button><button class="btn sm del" onclick="apagar('produtos','${p.id}')">✕</button></div></div>`}).join("")
     :`<p class="muted">${D.produtos.length?(filtroProd!=="todos"?"Nenhum produto neste filtro.":"Nenhum produto com esse nome."):"Nenhum produto cadastrado ainda. Preencha a calculadora acima e clique em Salvar produto."}</p>`;
 }
@@ -1708,7 +1766,7 @@ window.recibo=id=>{const v=D.vendas.find(x=>x.id===id);if(!v)return;
   const c=(v.clienteId&&D.clientes.find(x=>x.id===v.clienteId))||clientePorNome(v.cliente);
   const txt=[`🧾 *Recibo de compra*`,`Cliente: ${v.cliente}`,`Data: ${fmtData(v.data)}`,"",
     ...(v.itens||[]).map(x=>`${num(x.qtd,0)}× ${x.nome}: ${brl(x.qtd*x.preco)}`),...(+v.frete?[`Frete: ${brl(v.frete)}`]:[]),"",
-    `*Total: ${brl(v.cobrado)}*`,`Pagamento: ${v.metodo}`,v.recebido===false?`Falta pagar: ${brl(aReceber(v))}`:"✅ Pago","Obrigado pela preferência!"].join("\n");
+    `*Total: ${brl(v.cobrado)}*`,`Pagamento: ${v.metodo}`,v.recebido===false?`Falta pagar: ${brl(aReceber(v))}`+(pixOk()?`\n\nPix copia e cola:\n${pixPayload(aReceber(v))}`:""):"✅ Pago","Obrigado pela preferência!"].join("\n");
   window.open((c?.telefone?linkZap(c.telefone):"https://wa.me/")+"?text="+encodeURIComponent(txt),"_blank")};
 window.repassei=id=>{const v=D.vendas.find(x=>x.id===id);v.repassado=true;salvar();render();status(`parte de ${comprador()} marcada como entregue`)};
 const btnRepasse=v=>{const m=fluxo().porVenda[v.id]?.gui||0;return!v.repassado&&m>0.004?`<button class="btn sm sec2" onclick="repassei('${v.id}')" title="Marque quando entregar a ${esc(comprador())} a parte dele nesta venda">🧵 Repassei ${brl(m)} a ${esc(comprador())}</button> `:""};
@@ -1723,13 +1781,13 @@ function renderVendas(){
   $("#vResumo").innerHTML=`${L.length} vendas · ${num(s.p,0)} peças · Faturamento <b>${brl(s.f)}</b> · Custo ${brl(s.c)} · Taxas ${brl(s.t)} · Lucro <b>${brl(s.l)}</b>`+(q?" · busca em todos os meses":"");
   $("#tVendas").innerHTML=`<tr><th>Data</th><th>Cliente</th><th>Itens</th><th class="n">Cobrado</th><th>Pagamento</th><th class="n">Custo</th><th class="n">Taxa</th><th class="n">Lucro</th><th></th></tr>`+
     L.slice().reverse().map(v=>`<tr><td>${fmtData(v.data)}</td><td>${esc(v.cliente)}${tagReceber(v)}</td><td style="white-space:normal;min-width:200px">${esc(descItens(v))}${v.frete?` <span class="muted">+ frete ${brl(v.frete)}</span>`:""}</td><td class="n"><b>${brl(v.cobrado)}</b></td><td>${esc(v.metodo)}</td><td class="n">${brl(v.custo)}</td><td class="n">${brl(v.taxa)}</td><td class="n lucro">${brl(v.lucro)}</td>
-    <td>${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button> `:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> <button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button> <button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></td></tr>`).join("");
+    <td>${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""} `:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> <button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button> <button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></td></tr>`).join("");
   $("#vCards").innerHTML=L.slice().reverse().map(v=>`<div class="vcard">
     <div class="l1"><b>${esc(v.cliente)}${tagReceber(v)}</b><span class="muted">${fmtData(v.data)}</span></div>
     <div class="l2"><span class="big">${brl(v.cobrado)}</span><span class="tag">${esc(v.metodo)}</span></div>
     <div class="l3">${esc(descItens(v))}${v.frete?` · frete ${brl(v.frete)}`:""}</div>
     <div class="l3">Custo ${brl(v.custo)}${v.taxa?` · Taxa cartão <span class="taxa">${brl(v.taxa)}</span>`:""} · Lucro <span class="lucro">${brl(v.lucro)}</span></div>
-    <div class="acts">${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>`:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> <button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button><button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></div></div>`).join("");
+    <div class="acts">${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""}`:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> <button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button><button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></div></div>`).join("");
 }
 window.editarVenda=id=>{const v=D.vendas.find(x=>x.id===id);
   fV.id.value=v.id;fV.cliente.value=v.cliente;fV.data.value=v.data;fV.cobrado.value=v.cobrado;fV.frete.value=v.frete||0;fV.metodo.value=v.metodo||"Pix";
@@ -1744,12 +1802,19 @@ window.apagar=async(col,id)=>{
   if(col==="despesas"){const d=D.despesas.find(x=>x.id===id),k=d&&(d.serie||d.id);
     const serie=d?.repete?D.despesas.filter(x=>(x.serie||x.id)===k&&x.id!==id).sort((a,b)=>b.data.localeCompare(a.data)):[];
     if(d?.repete&&(!serie.length||serie[0].data<d.data)){msg="Esta despesa se repete todo mês. Apagar este mês? A repetição para aqui.";paraSerie=serie[0]||null}}
-  if(!await confirmar(msg,"Apagar",true))return;
+  const antes=JSON.stringify(D); // 1.48.0: apaga na hora e oferece ↶ Desfazer (em vez de perguntar antes)
   if(paraSerie)paraSerie.repete=false;
   // venda que veio de um orçamento: o pedido volta para a fila de produção (pronto, falta lançar a venda)
   // e os gastos de produção dela saem de Despesas
   if(col==="vendas"){D.orcamentos.forEach(o=>{if(o.vendaId===id){o.status="producao";o.etapa="pronto";o.vendaId=null}});D.despesas=D.despesas.filter(d=>d.vendaId!==id)}
-  D[col]=D[col].filter(x=>x.id!==id);salvar();render()};
+  if(col==="falhas")D.estoque=D.estoque.filter(m=>m.falhaId!==id);
+  D[col]=D[col].filter(x=>x.id!==id);salvar();render();
+  toastDesfazer({estoque:"Movimentação apagada",vendas:"Venda apagada",despesas:"Despesa apagada",orcamentos:"Orçamento apagado",clientes:"Cliente apagado",parcelamentos:"Parcelamento apagado",produtos:"Produto apagado"}[col]||"Apagado",antes)};
+let _toastT=null;
+function toastDesfazer(txt,antes){let t=$("#toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");document.body.append(t)}
+  t.innerHTML=`<span>🗑️ ${esc(txt)}</span><button type="button">↶ Desfazer</button>`;t.hidden=false;clearTimeout(_toastT);
+  t.querySelector("button").onclick=()=>{D=JSON.parse(antes);normalizar();salvar();render();t.hidden=true;status("desfeito")};
+  _toastT=setTimeout(()=>t.hidden=true,10000)}
 $("#vMes").oninput=renderVendas;$("#vBusca").oninput=renderVendas;
 
 /* ---------- orçamentos ----------
@@ -1878,7 +1943,7 @@ function renderOrcamentos(){
     ${o.obs?`<div class="l3">${esc(o.obs)}</div>`:""}
     <div class="acts">${o.status==="estocado"?`<span class="muted">📦 guardado em ${fmtData(o.estocadoEm||o.data)}${(o.itens||[]).some(x=>x.real)?` · ${(o.itens||[]).filter(x=>x.real).map(x=>`${num(x.real.qtd,0)} a ${brl(x.real.custoUn)}`).join(", ")}`:""}</span> <button class="btn sm sec2" onclick="gastosEstoque('${o.id}')">✏️ Corrigir gastos</button>`:o.status==="aprovado"?(temVenda?`<button class="btn sm sec2" onclick="verVendaOrc('${o.id}')">Ver venda</button>`:""):o.status==="producao"?`<button class="btn sm sec2" onclick="abrirMes('producao')">🏭 Ver na produção</button>`:`<button class="btn sm" onclick="aprovarOrc('${o.id}')">✅ Aprovar</button>`}
       ${o.status==="aberto"?`<button class="btn sm sec2" onclick="recusarOrc('${o.id}')">Recusado</button>`:""}${o.status==="recusado"?`<button class="btn sm sec2" onclick="reabrirOrc('${o.id}')">Reabrir</button>`:""}
-      <button class="btn sm sec2" onclick="enviarOrc('${o.id}')">📤 Enviar</button>
+      <button class="btn sm sec2" onclick="enviarOrc('${o.id}')">📤 Enviar</button>${pixOk()&&o.status!=="estocado"&&+o.valor>0?`<button class="btn sm sec2" onclick="pixOrc('${o.id}')">💠 Pix</button>`:""}
       <button class="btn sm sec2" onclick="editarOrc('${o.id}')">Editar</button>
       <button class="btn sm del" onclick="apagar('orcamentos','${o.id}')">✕</button></div></div>`}).join("")
     :`<p class="muted">${D.orcamentos.length?"Nenhum orçamento nesta lista.":"Nenhum orçamento ainda. Preencha acima e toque em Salvar orçamento."}</p>`;
@@ -2153,7 +2218,8 @@ async function imagemOrc(o){const W=1080,PAD=56,RH=170,IT=o.itens||[],F="system-
   return await new Promise(r=>c.toBlob(r,"image/png"))}
 window.enviarOrc=async id=>{const o=D.orcamentos.find(x=>x.id===id);
   const txt=`*Orçamento*\nCliente: ${o.cliente}\nData: ${fmtData(o.data)}\n\n`+o.itens.map(x=>{const p=D.produtos.find(y=>y.id===x.produtoId),d=p&&detalhesProd(p).replace("📏 ","");return`${num(x.qtd,0)}× ${x.nome}: ${brl(x.preco*x.qtd)}`+(d?`\n   ${d}`:"")}).join("\n")+
-    (o.frete?`\nFrete: ${brl(o.frete)}`:"")+`\n\n*Total: ${brl(o.valor)}*\nVálido até ${fmtData(venceEm(o))}.`+(o.obs?`\n\n${o.obs}`:"");
+    (o.frete?`\nFrete: ${brl(o.frete)}`:"")+`\n\n*Total: ${brl(o.valor)}*\nVálido até ${fmtData(venceEm(o))}.`+(o.obs?`\n\n${o.obs}`:"")+
+    (pixOk()&&+o.valor>0?`\n\nPix copia e cola (${brl(o.valor-(+o.sinal||0))}):\n${pixPayload(o.valor-(+o.sinal||0))}`:"");
   abrirModal(`<h2>📤 Enviar orçamento</h2><p class="muted" style="margin-top:0">A imagem leva a foto de cada peça, os preços e o total.</p>
     <img id="eoImg" alt="Imagem do orçamento" style="width:100%;border-radius:12px;border:1px solid #e2e8f0;min-height:80px">
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" type="button" id="eoImgBtn" disabled>📷 Enviar imagem</button><button class="btn sec2" type="button" id="eoTxtBtn">💬 Enviar só o texto</button></div>`);
@@ -2265,6 +2331,7 @@ function renderProducao(){renderProdEstoque();renderAgenda();
         :et==="imprimindo"?`<button class="btn sm" onclick="concluirProd('${o.id}')">✅ Concluir</button>`
         :`<button class="btn sm" onclick="concluirProd('${o.id}')">🧾 Lançar a venda</button>`}
       ${ehEstoqueOrc(o)?"":`<button class="btn sm sec2" onclick="avisarCli('${o.id}')">📲 Avisar cliente</button>`}
+      ${et==="imprimindo"?`<button class="btn sm sec2" onclick="falhou('${o.id}')" title="A impressão deu errado: registrar o filamento perdido">⚠️ Falhou</button>`:""}
       <button class="btn sm sec2" onclick="editarPedido('${o.id}')">✏️ Editar</button>
       ${n>0?`<button class="btn sm sec2" onclick="moverProd('${o.id}',-1)" title="Subir na fila">▲</button>`:""}${n<L.length-1?`<button class="btn sm sec2" onclick="moverProd('${o.id}',1)" title="Descer na fila">▼</button>`:""}
       <button class="btn sm sec2" onclick="tirarProd('${o.id}')">Tirar da produção</button></div></div>`});
@@ -2274,6 +2341,7 @@ function renderProducao(){renderProdEstoque();renderAgenda();
   $("#prResumo").innerHTML=L.length?`${L.length} ${L.length>1?"pedidos":"pedido"} · ⏱️ ${ddhhmm(H)} <span class="muted">(dd:hh:mm)</span> de impressão pela frente`+
     (atrasados?` · <span class="taxa">📅 ${atrasados} ${atrasados>1?"atrasados":"atrasado"}</span>`:"")+(falta.length?` · <span class="taxa">⚠️ falta material: ${falta.join(", ")}</span>`:""):"";
   $("#prResumo").hidden=!L.length;
+  {const j=juntarCor();if(j&&j.depois<j.antes)$("#prResumo").insertAdjacentHTML("beforeend",`<div style="margin-top:6px"><button class="btn sm sec2" onclick="aplicarJuntarCor()">🎨 Juntar por cor</button> <span class="muted">${j.antes} → ${j.depois} trocas de rolo</span></div>`)}
 }
 // etapa, data de entrega e sinal mudam direto no cartão
 $("#prLista").addEventListener("change",e=>{const el=e.target,o=D.orcamentos.find(x=>x.id===el.dataset.o);if(!o)return;
@@ -2577,7 +2645,7 @@ function renderCadastro(){
     (L.map(c=>`<tr><td><b>${fmtCod(c)}</b></td><td>${esc(c.nome)}</td>
       <td>${c.telefone?`<a href="${linkZap(c.telefone)}" target="_blank" rel="noopener" title="Abrir no WhatsApp">${esc(fmtTel(c.telefone))}</a>`:'<span class="muted">–</span>'}</td>
       <td class="n">${compras[c.id]?.n||0}</td><td class="n">${brl(compras[c.id]?.f||0)}</td>
-      <td><button class="btn sm sec2" onclick="editarCli('${c.id}')">Editar</button> <button class="btn sm del" onclick="apagar('clientes','${c.id}')">✕</button></td></tr>`).join("")
+      <td><button class="btn sm sec2" onclick="fichaCli('${c.id}')">📇 Ficha</button> <button class="btn sm sec2" onclick="editarCli('${c.id}')">Editar</button> <button class="btn sm del" onclick="apagar('clientes','${c.id}')">✕</button></td></tr>`).join("")
      ||`<tr><td colspan="6" class="muted">${D.clientes.length?"Nenhum cliente com essa busca.":"Nenhum cliente cadastrado ainda."}</td></tr>`);
 }
 $("#clBusca").oninput=renderCadastro;
@@ -2833,6 +2901,7 @@ $("#vExcel").onclick=async()=>{
 /* ---------- config ---------- */
 if(LS.get("jaAbriu"))document.querySelectorAll(".orienta").forEach(e=>e.remove());
 $("#fCfg2").addEventListener("change",e=>$("#fCfg").dispatchEvent(new CustomEvent("change",{detail:e})));
+$("#fCfg3").addEventListener("change",e=>$("#fCfg").dispatchEvent(new CustomEvent("change",{detail:e})));
 $("#fCfg").addEventListener("change",e=>{if(e.detail?.target)e=e.detail;const k=e.target.dataset.c;if(!k)return;
   D.config[k]=k==="arredondar"?e.target.value:e.target.type==="text"?e.target.value.trim():(+e.target.value||0);salvar();renderConfig()});
 // Tabelas editáveis de impressoras e filamentos: cada campo grava ao sair dele.
@@ -2920,7 +2989,7 @@ const fmtUn=q=>`${num(q,0)} un`;
    O preço do kg do filamento (catálogo, Produtos) = o do lote em uso; acabou tudo = o da última compra. Sem compra com valor, vale o digitado.
    Calculado na hora; o cache (_lotes, _fluxo) é limpo a cada desenho e a cada gravação. */
 let _lotes=null,_fluxo=null;
-const limparCache=()=>{_lotes=null;_fluxo=null};
+const limparCache=()=>{_lotes=null;_fluxo=null;_prev=null};
 function lotes(){
   if(_lotes)return _lotes;
   const L={},movs=movsEstoque().slice().sort((a,b)=>a.data.localeCompare(b.data));
@@ -2952,6 +3021,8 @@ function restoUm(p,c,r){const N=c.un,u=p.um,k=(r-1)/(N-1),gN={},g1={};
   const ids=[...new Set([...Object.keys(gN),...Object.keys(g1)])],min=+u.min+(c.horas*60-u.min)*k;
   return{min,pr:{...p,horas:0,minutos:min/r,preparoMin:0,porPeca:true,unidades:r,filamentos:ids.map(id=>({filamentoId:id,g:((g1[id]||0)+((gN[id]||0)-(g1[id]||0))*k)/r}))}}}
 const temUm=(p,c)=>c.un>1&&+p.um?.min>0;
+// 1.48.0: lucro por hora de impressora = (preço − custo) × peças da mesa ÷ horas da mesa
+function lucroHora(p){const c=custoProduto(p);return c.horas>0?(precoDe(p)-c.unit)*c.un/c.horas:null}
 /* 1.46.1: preço do item pela quantidade. Produto com preço fixo: o fixo. Com o sugerido: o sugerido para o custo daquela quantidade
    (com o arquivo de 1 peça, 1 peça custa mais que na mesa cheia). precoAuto: o preço do item ainda é o automático (não foi mudado à mão). */
 const sugQtd=(p,q)=>r2(arredondar(custoItemProd(p,q).unit*(1+margemDe(p)/100)));
@@ -3012,11 +3083,11 @@ window.editarMov=(col,id)=>{const m=D[col].find(y=>y.id===id);if(!m)return;
 $("#estCancelar").onclick=limparEst;
 // Lista de compras (1.16.0): filamentos abaixo do mínimo, com a última compra (marca, quantidade, preço)
 $("#btnListaCompras").onclick=()=>{
-  const E=estoques(), L=D.filamentos.filter(f=>{const a=E[f.id];return a&&(a.registrado||a.usado)&&a.saldo<minimoG()});
+  const E=estoques(), L=D.filamentos.filter(f=>{const a=E[f.id];return a&&(a.registrado||a.usado)&&(a.saldo<minimoG()||(prevFil(f.id)?.dias??99)<=14)}); // 1.48.0: também os que acabam em até 14 dias
   const ult=f=>movsEstoque().filter(m=>m.filamentoId===f.id&&(m.tipo==="compra"||m.tipo==="parcelada")&&+m.valor>0).sort((a,b)=>b.data.localeCompare(a.data))[0];
   const txt=L.length?"🛒 *Lista de compras: filamentos*\n"+L.map(f=>{const u=ult(f);return`• ${nomeFil(f)}${f.material?` (${f.material})`:""}: tem ${fmtG(E[f.id].saldo)}`+
-    (u?` · última compra ${fmtG(u.g)} por ${brl(u.valor)} (${brl(u.valor/u.g*1000)}/kg) em ${fmtData(u.data)}`:"")}).join("\n"):"";
-  abrirModal(`<h2>🛒 Lista de compras</h2>`+(L.length?`<p class="muted">Filamentos com menos de ${fmtG(minimoG())}.</p>
+    (u?` · última compra ${fmtG(u.g)} por ${brl(u.valor)} (${brl(u.valor/u.g*1000)}/kg) em ${fmtData(u.data)}`:"")+(prevFil(f.id)?` · ${prevFil(f.id).txt.replace(/^⏳ /,"")} · comprar ${prevFil(f.id).rolos} rolo${prevFil(f.id).rolos>1?"s":""} de 1 kg para 30 dias`:"")}).join("\n"):"";
+  abrirModal(`<h2>🛒 Lista de compras</h2>`+(L.length?`<p class="muted">Filamentos com menos de ${fmtG(minimoG())} ou que acabam em até 14 dias (pelo consumo dos últimos 30 dias).</p>
     <pre style="white-space:pre-wrap;font-family:inherit;background:var(--bg,#f8fafc);padding:10px;border-radius:10px">${esc(txt)}</pre>
     <div class="row"><button class="btn" id="lcCopiar">Copiar</button><a class="btn sec2" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">📲 Enviar no WhatsApp</a></div>`
     :`<p>Nenhum filamento abaixo de ${fmtG(minimoG())}. 👍</p>`));
@@ -3057,7 +3128,7 @@ function renderEstoque(){
   // resumo em cartões (no celular a tabela fica larga): saldo e barra até 1 kg
   $("#estResumo").innerHTML=D.filamentos.map(f=>{const a=_E[f.id],reg=a&&(a.registrado||a.usado),baixo=reg&&a.saldo<minimoG();
     return`<div class="m${baixo?" baixo":""}"><small>${esc(nomeFil(f))}</small><b class="${baixo?"taxa":""}">${reg?fmtG(a.saldo):"–"}</b>
-      <small>${reg?(baixo?"⚠️ acabando":"em estoque"):"sem registro"}</small>${reg?`<div class="barra"><i style="width:${Math.max(0,Math.min(100,a.saldo/10)).toFixed(0)}%"></i></div>`:""}</div>`}).join("")+
+      <small>${reg?(baixo?"⚠️ acabando":"em estoque"):"sem registro"}</small>${reg&&prevFil(f.id)?.dias<=60?`<small>${prevFil(f.id).txt}</small>`:""}${reg?`<div class="barra"><i style="width:${Math.max(0,Math.min(100,a.saldo/10)).toFixed(0)}%"></i></div>`:""}</div>`}).join("")+
     (()=>{const EI=estInsumos();return(D.insumos||[]).map(x=>{const a=EI[x.id],reg=a&&(a.registrado||a.usado),baixo=reg&&a.saldo<=0;
       return`<div class="m${baixo?" baixo":""}"><small>🔩 ${esc(x.nome)}</small><b class="${baixo?"taxa":""}">${reg?fmtUn(a.saldo):"–"}</b><small>${reg?(baixo?"⚠️ acabou":"em estoque"):"sem registro"}</small>
       <small>${brl(x.precoUn)}/un${+x.precoVenda?` · venda ${brl(x.precoVenda)}`:""}</small></div>`}).join("")})();
@@ -3088,8 +3159,8 @@ window.apagarCfg=async(col,id)=>{const n=usos(col,id),x=D[col].find(y=>y.id===id
   D[col]=D[col].filter(x=>x.id!==id);salvar();render()};
 $("#cfgAddImp").onclick=()=>{D.impressoras.push({id:novoId("i"),nome:"Impressora "+(D.impressoras.length+1),potenciaW:120,valor:2500,vidaUtilH:4000,manutHora:0.3,preparoMin:7});salvar();renderConfig()};
 
-function renderConfig(){
-  document.querySelectorAll("#fCfg [data-c],#fCfg2 [data-c]").forEach(el=>el.value=D.config[el.dataset.c]??"");
+function renderConfig(){renderConfig148();
+  document.querySelectorAll("#fCfg [data-c],#fCfg2 [data-c],#fCfg3 [data-c]").forEach(el=>el.value=D.config[el.dataset.c]??"");
   $('#fCfg2 [data-c="socios"]').placeholder=socios().join(", ");
   {const t=pctsLucro().soma;$("#cfgDivInfo").innerHTML=t===100?"Soma: 100% ✓":`<span class="taxa">A soma dá ${num(t)}%, não 100%.</span> O painel divide na mesma proporção: ${pctsLucro().txt}.`}
   $("#tImp").innerHTML=tabelaCfg("impressoras",["Custo por hora",i=>brl(custoHoraImp(i))]);
@@ -3108,6 +3179,168 @@ $("#xProd").onclick=()=>baixar("produtos.csv",csv(D.produtos.map(p=>{const c=cus
 $("#xDesp").onclick=()=>baixar("despesas.csv",csv(D.despesas,["data","categoria","descricao","valor"]),"text/csv");
 $("#btnBackup").onclick=()=>backupSemanal(true).then(ok=>{if(ok)renderConfig()}).catch(e=>avisar("Não foi possível fazer a cópia no Drive: "+e.message));
 $("#xJson").onclick=()=>baixar("dados-"+hoje()+".json",JSON.stringify(D,null,1),"application/json");
+
+/* ================= 1.48.0 ================= */
+/* 4. Pix (BR Code do Banco Central): payload EMV com CRC16; o QR é desenhado pela biblioteca qrcode-generator (jsDelivr, versão fixa com integridade) */
+const pixOk=()=>!!(D?.config?.pixChave&&D.config.pixNome);
+const semAc=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 .\-@+]/g,"").trim();
+function pixChaveNorm(k){k=String(k||"").trim();if(/@/.test(k))return k.toLowerCase();const d=k.replace(/\D/g,"");
+  if(/^\+/.test(k)||/^55\d{10,11}$/.test(d)&&d.length>=12)return"+"+d.replace(/^\+/,"");
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(k))return k.toLowerCase();return d.length===11||d.length===14?d:k}
+function crc16(t){let c=0xFFFF;for(let i=0;i<t.length;i++){c^=t.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,"0")}
+function pixPayload(valor,txid="***"){const f=(id,v)=>id+String(v.length).padStart(2,"0")+v,C=D.config;
+  const conta=f("00","br.gov.bcb.pix")+f("01",pixChaveNorm(C.pixChave));
+  const p=f("00","01")+f("26",conta)+f("52","0000")+f("53","986")+(+valor>0?f("54",(+valor).toFixed(2)):"")+f("58","BR")+
+    f("59",semAc(C.pixNome).slice(0,25)||"RECEBEDOR")+f("60",semAc(C.pixCidade).slice(0,15)||"BRASIL")+f("62",f("05",txid))+"6304";
+  return p+crc16(p)}
+let _qrLib=null;
+function carregaQR(){return _qrLib??=new Promise((ok,err)=>{if(window.qrcode)return ok(window.qrcode);const s=document.createElement("script");
+  s.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";s.integrity="sha256-GK45n4EYK8nekW6cd7GV3yDMWNby1VpisIWimfG/F4A=";s.crossOrigin="anonymous";
+  s.onload=()=>ok(window.qrcode);s.onerror=()=>{_qrLib=null;err(new Error("sem internet para desenhar o QR Code"))};document.head.append(s)})}
+async function abrirPix(valor,titulo,tel){if(!pixOk())return avisar("Cadastre a chave Pix e o nome em Config › 💠 Pix.");
+  const code=pixPayload(r2(valor));
+  abrirModal(`<div class="pix"><h2>💠 Pagar com Pix</h2><p class="muted" style="margin-top:0">${esc(titulo)}</p><div id="pixQR" style="min-height:120px"><span class="muted">desenhando o QR Code…</span></div>
+    <p style="font-size:1.6rem;font-weight:700;margin:8px 0">${brl(valor)}</p><p class="muted" style="margin:0 0 8px">${esc(D.config.pixNome)} · chave ${esc(pixChaveNorm(D.config.pixChave))}</p>
+    <textarea readonly id="pixCode">${esc(code)}</textarea>
+    <div class="row" style="justify-content:center;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" id="pixCopiar">📋 Copiar o código</button><button class="btn sec2" id="pixZap">📲 Enviar no WhatsApp</button></div></div>`);
+  $("#pixCopiar").onclick=()=>navigator.clipboard?.writeText(code).then(()=>status("código Pix copiado"),()=>{$("#pixCode").select();status("selecione e copie o código",true)});
+  $("#pixZap").onclick=()=>window.open((tel?linkZap(tel):"https://wa.me/")+"?text="+encodeURIComponent(`${titulo}\nValor: ${brl(valor)}\n\nPix copia e cola:\n${code}`),"_blank");
+  try{const Q=await carregaQR(),q=Q(0,"M");q.addData(code);q.make();$("#pixQR").innerHTML=`<img alt="QR Code do Pix" src="${q.createDataURL(6,2)}">`}
+  catch(e){$("#pixQR").innerHTML=`<p class="muted">${esc(e.message)}. O “copia e cola” abaixo funciona igual.</p>`}}
+window.pixOrc=id=>{const o=D.orcamentos.find(x=>x.id===id),c=D.clientes.find(x=>x.id===o.clienteId)||clientePorNome(o.cliente);abrirPix(r2(o.valor-(+o.sinal||0)),`Orçamento · ${o.cliente}`,c?.telefone)};
+window.pixVenda=id=>{const v=D.vendas.find(x=>x.id===id),c=D.clientes.find(x=>x.id===v.clienteId)||clientePorNome(v.cliente);abrirPix(aReceber(v),`Compra de ${fmtData(v.data)} · ${v.cliente}`,c?.telefone)};
+
+/* 2. Falhou: registra o filamento perdido como perda no estoque (com falhaId) e guarda em D.falhas; a taxa real de falha aparece em Config */
+const MOTIVOS=["Descolou da mesa","Entupiu o bico","Acabou o filamento","Erro no arquivo","Queda de energia","Outro"];
+window.falhou=id=>{const o=D.orcamentos.find(x=>x.id===id),{res}=reservaProntas(),u=res[o.id]||[],g={};
+  (o.itens||[]).forEach((x,i)=>matDoItem(x).forEach(m=>{g[m.f]=(g[m.f]||0)+m.g*Math.max(0,(+x.qtd||0)-(u[i]||0))}));
+  const h=hPedido(o,u),F=Object.entries(g);let mot=MOTIVOS[0];
+  abrirModal(`<h2>⚠️ A impressão falhou</h2><p class="muted" style="margin-top:0">${esc(ehEstoqueOrc(o)?"Lote para o estoque":o.cliente)} · ${esc(descItens(o))}. O pedido continua na fila para imprimir de novo.</p>
+    <p style="margin:0 0 4px">Motivo</p><div class="chipsel" id="flMot">${MOTIVOS.map((m,i)=>`<button type="button" class="${i?"":"on"}" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div>
+    <label style="display:flex;flex-direction:column;gap:4px;margin-top:10px;max-width:200px">Parou em (%)<input id="flPct" type="number" min="1" max="100" step="1" value="50"></label>
+    <h3>🧵 Filamento perdido</h3><div id="flMat">${F.map(([f,q])=>`<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><span style="flex:1">${esc(nomeFil(filamentoDe(f)))}</span><input data-f="${f}" data-tot="${q}" type="number" min="0" step="any" style="width:110px"><span class="muted">g</span></div>`).join("")||'<p class="muted">Este pedido não tem filamento cadastrado.</p>'}</div>
+    <label style="display:flex;flex-direction:column;gap:4px;margin-top:6px">Observação<input id="flObs" placeholder="ex.: placa suja, primeira camada"></label>
+    <div class="row" style="margin-top:12px"><button class="btn" id="flOk">Registrar a falha</button><button class="btn sec2" onclick="$('#modal').hidden=true">Cancelar</button></div>`);
+  const enche=()=>{const k=Math.min(100,Math.max(0,+$("#flPct").value||0))/100;document.querySelectorAll("#flMat [data-f]").forEach(i=>i.value=r2(+i.dataset.tot*k))};enche();
+  $("#flPct").oninput=enche;
+  $("#flMot").onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;mot=b.dataset.m;$("#flMot").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
+  $("#flOk").onclick=()=>{const k=Math.min(100,Math.max(0,+$("#flPct").value||0))/100,fid=novoId("fl"),data=hoje(),obs=$("#flObs").value.trim();
+    const mat=[...document.querySelectorAll("#flMat [data-f]")].map(i=>({f:i.dataset.f,g:r2(+i.value||0)})).filter(m=>m.g>0);
+    D.falhas.push({id:fid,data,orcId:o.id,motivo:mot,pct:Math.round(k*100),mat,h:r4(h*k),obs});
+    mat.forEach(m=>D.estoque.push({id:novoId("e"),data,filamentoId:m.f,tipo:"perda",g:m.g,obs:`falha: ${mot}${obs?" · "+obs:""}`,falhaId:fid}));
+    marcaEtapa(o,"fila");$("#modal").hidden=true;salvar();render();status(`falha registrada: ${fmtG(soma(mat,m=>m.g))} de filamento perdido`)}};
+// taxa real de falha (últimos 90 dias): gramas perdidos em falhas ÷ (gramas usados nas peças boas + perdidos)
+function falhaReal(dias=90){const ini=maisDias(-dias),perd=soma(D.falhas.filter(f=>f.data>=ini),f=>soma(f.mat||[],m=>m.g));
+  const usado=soma(usosMat().filter(u=>u.data>=ini),u=>soma(matDoItem(u.x),m=>+m.g||0)*u.q);
+  return{perd,usado,pct:usado+perd>0?perd/(usado+perd):null,n:D.falhas.filter(f=>f.data>=ini).length}}
+
+/* 5. Enviar catálogo: imagem com foto, nome e preço por quantidade dos produtos marcados */
+window.enviarCatalogo=()=>{const L=D.produtos.slice().sort((a,b)=>(!!b.foto-!!a.foto)||a.nome.localeCompare(b.nome,"pt-BR")),sel=new Set(LS.get("catSel")||L.filter(p=>p.foto).map(p=>p.id));
+  abrirModal(`<h2>🖼️ Enviar catálogo</h2><p class="muted" style="margin-top:0">Marque os produtos. A imagem leva a foto, o nome e o preço (de 1 peça e da mesa cheia).</p>
+    <label style="display:flex;flex-direction:column;gap:4px">Título<input id="ctTit" value="${esc(LS.get("catTit")||"Catálogo")}" maxlength="40"></label>
+    <div class="row" style="gap:6px;margin:8px 0"><button type="button" class="btn sm sec2" id="ctTodos">Marcar todos</button><button type="button" class="btn sm sec2" id="ctNenhum">Desmarcar</button></div>
+    <div id="ctLista" style="max-height:40vh;overflow:auto;border:1px solid var(--brd);border-radius:10px;padding:4px 10px">${L.map(p=>`<label class="fatPl"><input type="checkbox" data-p="${p.id}"${sel.has(p.id)?" checked":""} style="width:20px;height:20px;min-height:0;flex:none">${p.foto?`<img src="${p.foto}" alt="">`:""}<span style="flex:1">${esc(p.nome)}<br><small class="muted">${brl(precoQtd(p,1))}${p.foto?"":" · sem foto"}</small></span></label>`).join("")}</div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="ctGerar">Gerar imagem</button></div><div id="ctRes"></div>`);
+  const marca=v=>document.querySelectorAll("#ctLista [data-p]").forEach(c=>c.checked=v);$("#ctTodos").onclick=()=>marca(true);$("#ctNenhum").onclick=()=>marca(false);
+  $("#ctGerar").onclick=async()=>{const ids=[...document.querySelectorAll("#ctLista [data-p]:checked")].map(c=>c.dataset.p);if(!ids.length)return avisar("Marque pelo menos um produto.");
+    LS.set("catSel",ids);LS.set("catTit",$("#ctTit").value.trim());$("#ctRes").innerHTML='<p class="muted">montando…</p>';
+    const blob=await imagemCatalogo(ids.map(i=>D.produtos.find(p=>p.id===i)),$("#ctTit").value.trim()||"Catálogo"),url=URL.createObjectURL(blob),arq=new File([blob],"catalogo.png",{type:"image/png"});
+    $("#ctRes").innerHTML=`<img src="${url}" alt="Catálogo" style="width:100%;border-radius:12px;border:1px solid var(--brd);margin-top:10px"><div class="row" style="margin-top:8px"><button class="btn" id="ctEnviar">📤 Enviar imagem</button></div>`;
+    $("#ctEnviar").onclick=async()=>{if(navigator.canShare?.({files:[arq]})){try{await navigator.share({files:[arq]});return}catch(e){if(e.name==="AbortError")return}}
+      const a=document.createElement("a");a.href=url;a.download=arq.name;document.body.append(a);a.click();a.remove();status("imagem baixada: anexe no WhatsApp ou Instagram")}}};
+async function imagemCatalogo(P,tit){const W=1080,PAD=48,COL=2,GAP=28,CW=(W-2*PAD-GAP)/COL,IMG=CW,CH=IMG+150,F="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+  const fotos=await Promise.all(P.map(async p=>{if(!p.foto)return null;try{const im=new Image();im.src=p.foto;await im.decode();return im}catch{return null}}));
+  const linhas=Math.ceil(P.length/COL),H=220+linhas*(CH+GAP)+60,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+  const corta=(t,w)=>{if(g.measureText(t).width<=w)return t;while(t.length>1&&g.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"};
+  g.fillStyle="#f1f5f9";g.fillRect(0,0,W,H);g.fillStyle="#6d28d9";g.fillRect(0,0,W,180);
+  g.fillStyle="#fff";g.font=`700 64px ${F}`;g.fillText(corta(tit,W-2*PAD),PAD,105);g.font=`400 30px ${F}`;g.fillText("Peças impressas em 3D · peça pelo WhatsApp",PAD,150);
+  P.forEach((p,i)=>{const x=PAD+(i%COL)*(CW+GAP),y=220+Math.floor(i/COL)*(CH+GAP),im=fotos[i];
+    g.fillStyle="#fff";rr(x,y,CW,CH,24);g.fill();g.save();rr(x,y,CW,IMG,24);g.clip();
+    if(im){const k=Math.max(IMG/im.width,IMG/im.height),w=im.width*k,h=im.height*k;g.drawImage(im,x+(CW-w)/2,y+(IMG-h)/2,w,h)}else{g.fillStyle="#e2e8f0";g.fillRect(x,y,CW,IMG);g.font=`120px ${F}`;g.textAlign="center";g.fillText("🧊",x+CW/2,y+IMG/2+40);g.textAlign="left"}
+    g.restore();g.fillStyle="#0f172a";g.font=`600 36px ${F}`;g.fillText(corta(p.nome,CW-40),x+20,y+IMG+52);
+    const N=Math.max(1,Math.round(+p.unidades||1)),p1=precoQtd(p,1),pN=N>1?precoQtd(p,N):p1;
+    g.fillStyle="#6d28d9";g.font=`700 40px ${F}`;g.fillText(brl(p1),x+20,y+IMG+105);
+    if(pN<p1-0.009){g.fillStyle="#15803d";g.font=`500 28px ${F}`;g.textAlign="right";g.fillText(`${N}+ un: ${brl(pN)} cada`,x+CW-20,y+IMG+103);g.textAlign="left"}});
+  return await new Promise(r=>c.toBlob(r,"image/png"))}
+
+/* 6. Ficha do cliente: compras, último pedido, preferidos e "pedir de novo" (orçamento novo com os itens da última compra, preços de hoje) */
+window.fichaCli=id=>{const c=D.clientes.find(x=>x.id===id);if(!c)return;
+  const V=D.vendas.filter(v=>v.clienteId===c.id||(!v.clienteId&&norm(v.cliente)===norm(c.nome))).sort((a,b)=>a.data.localeCompare(b.data)),u=V.at(-1),tot=soma(V,v=>v.cobrado);
+  const pref={};V.forEach(v=>(v.itens||[]).forEach(x=>pref[x.nome]=(pref[x.nome]||0)+(+x.qtd||0)));
+  const top=Object.entries(pref).sort((a,b)=>b[1]-a[1]).slice(0,3),abertos=D.orcamentos.filter(o=>o.clienteId===c.id&&(o.status==="aberto"||o.status==="producao"));
+  const ini=c.nome.split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase(),m=(l,v)=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`;
+  abrirModal(`<div class="row" style="gap:12px;align-items:center"><div style="width:52px;height:52px;border-radius:50%;background:#ede9fe;color:#5b21b6;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.2rem">${esc(ini)}</div>
+    <div><h2 style="margin:0">${esc(c.nome)} <span class="muted" style="font-weight:400">${fmtCod(c)}</span></h2><span class="muted">${V.length?`cliente desde ${fmtData(V[0].data)}`:"ainda sem compras"}${c.telefone?` · ${esc(fmtTel(c.telefone))}`:""}</span></div></div>
+    <div class="kpis" style="margin-top:12px">${m("Comprou",brl(tot))+m("Compras",V.length)+m("Ticket médio",brl(V.length?tot/V.length:0))+m("Lucro",brl(soma(V,v=>v.lucro)))}</div>
+    ${u?`<h3>Última compra · ${fmtData(u.data)}</h3><p style="margin:0">${esc(descItens(u))} · <b>${brl(u.cobrado)}</b>${u.recebido===false?` · <span class="taxa">falta receber ${brl(aReceber(u))}</span>`:""}</p>`:""}
+    ${top.length?`<h3>Mais comprados</h3><p style="margin:0">${top.map(([n,q])=>`${esc(n)} (${num(q,0)})`).join(" · ")}</p>`:""}
+    ${abertos.length?`<h3>Em andamento</h3><p style="margin:0">${abertos.map(o=>`${ST_ORC[o.status][0]}: ${esc(descItens(o))} · ${brl(o.valor)}`).join("<br>")}</p>`:""}
+    <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">${u?`<button class="btn" onclick="pedirDeNovo('${u.id}')">🔁 Pedir de novo</button>`:""}${c.telefone?`<a class="btn sec2" href="${linkZap(c.telefone)}" target="_blank" rel="noopener">📲 WhatsApp</a>`:""}<button class="btn sec2" onclick="$('#modal').hidden=true;editarCli('${c.id}')">Editar cadastro</button></div>`)};
+window.pedirDeNovo=vid=>{const v=D.vendas.find(x=>x.id===vid);if(!v)return;$("#modal").hidden=true;
+  const c=D.clientes.find(x=>x.id===v.clienteId)||clientePorNome(v.cliente);
+  const L=(v.itens||[]).map(x=>x.produtoId&&D.produtos.some(p=>p.id===x.produtoId)?itemDoCatalogo(x.produtoId,+x.qtd||1):x.insumoId&&insumoDe(x.insumoId)?itemDoCatalogo("ins:"+x.insumoId,+x.qtd||1):null).filter(Boolean);
+  abrirMes("orcamentos");limparOrc();if(c)fO.cliente.value=c.id;valorManual=false;edO.trocar(L);calcOrc();scrollTo({top:0,behavior:"smooth"});
+  status(L.length<(v.itens||[]).length?"alguns itens saíram do catálogo e ficaram de fora":"orçamento novo com os itens da última compra (preços de hoje)")};
+
+/* 7. Juntar por cor: a fila (só os "Na fila") agrupada pela cor principal de cada pedido, começando pela cor que está na impressora */
+function corPedido(o){const g={};(o.itens||[]).forEach(x=>matDoItem(x).forEach(m=>g[m.f]=(g[m.f]||0)+m.g*(+x.qtd||0)));return Object.entries(g).sort((a,b)=>b[1]-a[1])[0]?.[0]||""}
+function trocas(L,ini){let n=0,a=ini;L.forEach(o=>{const k=corPedido(o);if(k&&a&&k!==a)n++;if(k)a=k});return n}
+function juntarCor(){const L=filaProd(),imp=L.filter(o=>o.etapa==="imprimindo"),fila=L.filter(o=>(o.etapa||"fila")==="fila");if(fila.length<3)return null;
+  const ini=imp.length?corPedido(imp.at(-1)):"",ordem=[];[ini,...fila.map(corPedido)].forEach(k=>{if(k&&!ordem.includes(k))ordem.push(k)});
+  const nova=fila.slice().sort((a,b)=>ordem.indexOf(corPedido(a))-ordem.indexOf(corPedido(b)));
+  return{antes:trocas(fila,ini),depois:trocas(nova,ini),nova,imp,resto:L.filter(o=>o.etapa==="pronto")}}
+window.aplicarJuntarCor=async()=>{const j=juntarCor();if(!j)return;
+  if(!await confirmar(`Reordenar a fila por cor? Trocas de rolo: ${j.antes} → ${j.depois}. Confira depois na agenda se algum pedido passa a atrasar.`,"Reordenar"))return;
+  [...j.imp,...j.nova,...j.resto].forEach((o,i)=>o.ordem=i);salvar();renderProducao();status("fila reordenada por cor")};
+
+/* 8. Manutenção por horas impressas */
+function horasImpressas(){let h=0;
+  D.vendas.forEach(v=>(v.itens||[]).forEach(x=>{h+=hImprimir(x,qtdMat(x))}));
+  estocados().forEach(o=>(o.itens||[]).forEach(x=>{h+=x.real?((+x.real.prepMin||0)+(+x.real.modeloMin||0))/60:hImprimir(x,+x.qtd||0)}));
+  h+=soma(D.falhas,f=>+f.h||0);return h}
+function manutStatus(){const H=horasImpressas();let novo=false;(D.config.manut||[]).forEach(m=>{if(m.feitoH==null){m.feitoH=r2(H);novo=true}});if(novo&&fonte)setTimeout(salvar,0);return(D.config.manut||[]).map(m=>{const desde=Math.max(0,H-(+m.feitoH||0));return{...m,desde,falta:(+m.cadaH||0)-desde}})}
+window.manutFiz=id=>{const m=(D.config.manut||[]).find(x=>x.id===id);if(!m)return;m.feitoH=r2(horasImpressas());m.feitoEm=hoje();salvar();render();status(`“${m.nome}” feito: a contagem recomeçou`)};
+
+/* 9. Previsão: quando cada filamento acaba, pelo consumo dos últimos 30 dias (peças, produção para estoque e perdas) */
+var _prev=null;
+function prevFil(id){if(!_prev){_prev={};const ini=maisDias(-30),E=estoques(),cons={};
+    usosMat().filter(u=>u.data>=ini).forEach(u=>matDoItem(u.x).forEach(m=>cons[m.f]=(cons[m.f]||0)+(+m.g||0)*u.q));
+    movsEstoque().filter(m=>m.tipo==="perda"&&m.data>=ini).forEach(m=>cons[m.filamentoId]=(cons[m.filamentoId]||0)+(+m.g||0));
+    D.filamentos.forEach(f=>{const dia=(cons[f.id]||0)/30,s=E[f.id]?.saldo||0;if(dia>0.5&&E[f.id]){const d=Math.max(0,Math.floor(s/dia));
+      _prev[f.id]={dias:d,porDia:dia,rolos:Math.max(1,Math.ceil((dia*30-s)/1000)),txt:`⏳ ${d<1?"acaba hoje":d===1?"acaba amanhã":`acaba em ~${d} dias`}`}}})}
+  return _prev[id]||null}
+
+/* 3/8/11/12 em Config */
+function renderConfig148(){_prev=null;
+  $("#tCanais").innerHTML=`<tr><th>Canal</th><th class="n">Taxa (%)</th><th class="n">Fixo por venda (R$)</th><th></th></tr>`+((D.config.canais||[]).map((k,i)=>`<tr>
+    <td><input data-cn="${i}" data-k="nome" value="${esc(k.nome||"")}" placeholder="ex.: Shopee" style="min-width:120px"></td>
+    <td class="n"><input data-cn="${i}" data-k="pct" type="number" step="0.1" min="0" max="90" value="${k.pct??""}" style="width:80px;text-align:right"></td>
+    <td class="n"><input data-cn="${i}" data-k="fixo" type="number" step="0.01" min="0" value="${k.fixo??""}" style="width:90px;text-align:right"></td>
+    <td><button class="btn sm del" data-cnrm="${i}">✕</button></td></tr>`).join("")||`<tr><td colspan="4" class="muted">Nenhum canal. Toque em ＋ Canal.</td></tr>`);
+  const H=horasImpressas();
+  $("#cfgManut").innerHTML=`<p class="muted" style="margin:0 0 4px">Horas impressas até hoje: <b>${num(H,0)} h</b></p>`+manutStatus().map(m=>{const f=m.cadaH>0?Math.min(1,m.desde/m.cadaH):0,cor=f>=1?"var(--bad)":f>=.8?"#d97706":"#16a34a";
+    return`<div class="lin"><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><input data-mn="${m.id}" data-k="nome" value="${esc(m.nome)}" style="flex:1;min-width:150px">
+      <span class="muted">a cada</span><input data-mn="${m.id}" data-k="cadaH" type="number" min="1" step="1" value="${m.cadaH}" style="width:80px;text-align:right"><span class="muted">h</span>
+      <button class="btn sm" onclick="manutFiz('${m.id}')">✓ Fiz</button><button class="btn sm del" data-mnrm="${m.id}">✕</button></div>
+      <div class="bar"><i style="width:${(f*100).toFixed(0)}%;background:${cor}"></i></div>
+      <small class="${m.falta<=0?"taxa":"muted"}">${m.falta<=0?`vencida: ${num(m.desde,0)} h desde a última vez`:`${num(m.desde,0)} de ${num(m.cadaH,0)} h · faltam ${num(m.falta,0)} h`}${m.feitoEm?` · feita em ${fmtData(m.feitoEm)}`:""}</small></div>`}).join("");
+  {const r=falhaReal();$("#cfgFalhaReal").innerHTML=r.n?`⚠️ <b>Falha real</b> nos últimos 90 dias: <b>${pct(r.pct)}</b> (${fmtG(r.perd)} perdidos em ${r.n} falha${r.n>1?"s":""}, de ${fmtG(r.usado+r.perd)}). <button class="btn sm sec2" type="button" onclick="D.config.falhaPct=${Math.max(1,Math.round(r.pct*100))};salvar();renderConfig()">Usar ${Math.max(1,Math.round(r.pct*100))}%</button>`
+    :"Registre as impressões que falham (Produção › ⚠️ Falhou) e o painel mostra aqui a sua taxa real de falha."}
+  $("#cfgTema").value=LS.get("tema")||"claro";
+  {const tot=JSON.stringify(D).length,fo=soma(D.produtos,p=>(p.foto||"").length);$("#cfgFotos").innerHTML=`O dados.json tem <b>${num(tot/1048576,2)} MB</b>; as fotos são <b>${pct(tot?fo/tot:0)}</b> disso (${D.produtos.filter(p=>p.foto).length} fotos). Fotos mais leves deixam o painel abrir e salvar mais rápido no celular.`}}
+$("#cfgTema").onchange=e=>{LS.set("tema",e.target.value);aplicarTema()};
+$("#cfgAddCanal").onclick=()=>{D.config.canais.push({nome:"",pct:0,fixo:0});salvar();renderConfig()};
+$("#tCanais").addEventListener("change",e=>{const i=e.target.dataset.cn;if(i==null)return;const k=D.config.canais[+i],c=e.target.dataset.k;k[c]=c==="nome"?e.target.value.trim():(+e.target.value||0);salvar()});
+$("#tCanais").addEventListener("click",e=>{const i=e.target.dataset.cnrm;if(i==null)return;D.config.canais.splice(+i,1);salvar();renderConfig()});
+$("#cfgAddManut").onclick=()=>{D.config.manut.push({id:novoId("m"),nome:"Nova tarefa",cadaH:100,feitoH:r2(horasImpressas())});salvar();renderConfig()};
+$("#cfgManut").addEventListener("change",e=>{const m=D.config.manut.find(x=>x.id===e.target.dataset.mn);if(!m)return;const c=e.target.dataset.k;m[c]=c==="nome"?e.target.value.trim():Math.max(1,+e.target.value||1);salvar();renderConfig()});
+$("#cfgManut").addEventListener("click",e=>{const id=e.target.dataset.mnrm;if(!id)return;D.config.manut=D.config.manut.filter(x=>x.id!==id);salvar();renderConfig()});
+// 11. fotos mais leves: refaz cada foto em até 480 px (JPEG 0,7); só troca se ficar menor
+$("#cfgReduzFotos").onclick=async()=>{const L=D.produtos.filter(p=>p.foto);if(!L.length)return avisar("Nenhum produto com foto.");
+  if(!await confirmar(`Refazer as ${L.length} fotos em tamanho menor (até 480 px)? Elas continuam boas para o celular e para o catálogo.`,"Deixar mais leves"))return;
+  let antes=0,depois=0;for(const p of L){antes+=p.foto.length;try{const b=await (await fetch(p.foto)).blob(),n=await reduzirFoto(b,480,0.7);if(n.length<p.foto.length)p.foto=n}catch{}depois+=p.foto.length}
+  salvar();renderConfig();avisar(`Fotos: de ${num(antes*0.75/1048576,2)} MB para ${num(depois*0.75/1048576,2)} MB.`)};
 
 /* ---------- início ---------- */
 function iniciar(){
@@ -3143,6 +3376,19 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.48.0",data:"2026-12-06",titulo:"12 melhorias: Pix, catálogo, falhas, manutenção e mais",itens:[
+    {novo:"🏆 Lucro por hora de impressora: ranking em Produtos e em cada produto. Mostra o que rende mais com a impressora ocupada.",uso:"Produtos › toque em 🏆 Lucro por hora de impressora."},
+    {novo:"⚠️ Falhou: na Fila, o pedido que está imprimindo tem o botão para registrar a falha (motivo e filamento perdido). O filamento sai do estoque e Config mostra a sua taxa real de falha.",uso:"Produção › ⚠️ Falhou. Em Config, toque em “Usar X%” para o custo usar a falha real."},
+    {novo:"🛍️ Canais de venda: cadastre a taxa da Shopee, do Mercado Livre etc. e cada produto mostra o preço para receber o mesmo que no Pix.",uso:"Config › 🛍️ Canais de venda › ＋ Canal. Depois veja em Produtos › Editar."},
+    {novo:"💠 Pix: QR Code e “copia e cola” com o valor certo no orçamento e na venda a receber. O texto do orçamento e o recibo já levam o código.",uso:"Config › 💠 Pix: digite a chave, o nome e a cidade. Depois use o botão 💠 Pix."},
+    {novo:"🖼️ Enviar catálogo: uma imagem com foto, nome e preço dos produtos que você marcar, para WhatsApp ou Instagram.",uso:"Produtos › 🖼️ Enviar catálogo."},
+    {novo:"📇 Ficha do cliente: quanto comprou, última compra, os mais comprados e 🔁 Pedir de novo (orçamento pronto com os preços de hoje).",uso:"Clientes › 📇 Ficha."},
+    {novo:"🎨 Juntar por cor: a Fila sugere uma ordem com menos trocas de rolo.",uso:"Produção › 🎨 Juntar por cor (aparece quando dá para economizar trocas)."},
+    {novo:"🔧 Manutenção por horas impressas: limpar a placa, lubrificar, bico. Quando vence, aparece no 📋 Hoje.",uso:"Config › 🔧 Manutenção: ajuste as horas e toque em ✓ Fiz ao fazer."},
+    {novo:"⏳ Quando o filamento acaba: previsão pelo consumo dos últimos 30 dias no Estoque, no Hoje e na lista de compras (com quantos rolos comprar).",uso:"Estoque › cartões dos filamentos e 🛒 Lista de compras."},
+    {novo:"↶ Desfazer: apagar não pergunta mais antes; aparece “Desfazer” por 10 segundos.",uso:"Apagou sem querer? Toque em ↶ Desfazer embaixo da tela."},
+    {novo:"📷 Fotos mais leves: as fotos novas ficam menores, e um botão refaz as antigas. O dados.json abre e salva mais rápido.",uso:"Config › 🎨 Aparência e arquivo › Deixar as fotos mais leves."},
+    {novo:"🌙 Tema escuro (ou automático, igual ao do aparelho).",uso:"Config › 🎨 Aparência e arquivo › Tema."}]},
   {v:"1.47.1",data:"2026-12-06",titulo:"Filtros do catálogo junto com a busca",itens:[
     {novo:"Com algo digitado em Buscar, os números dos filtros passam a contar só os produtos da busca, e aparece “limpar busca” ao lado. Antes o filtro mostrava 22 mas a lista só trazia os da busca, parecendo que não funcionava.",
      uso:"Produtos: escolha o filtro; para ver todos do filtro, toque em limpar busca."}]},

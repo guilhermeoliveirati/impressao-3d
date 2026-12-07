@@ -67,6 +67,9 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
   "reembolsos": [ { "id", "data", "valor", "fonte", "obs" } ],   // pagamento ao Gui de outra fonte (abate as compras de filamento)
   "pecasMovs": [ { "id" /* pe… */, "data", "produtoId", "qtd" /* + ou −: acerto “contei e tenho…” */, "custo" /* de 1 peça, catálogo do dia (1.37.0) */, "obs" } ],   // peças prontas em estoque (1.34.0)
   "retiradas": [ { "id", "data", "caixa": "guardar" | "reinvestir" | "socio:Nome", "valor", "obs" } ],   // saídas das caixinhas (1.16.0)
+  "falhas": [ { "id" /* fl… */, "data", "orcId", "motivo", "pct" /* parou em % */, "mat": [{f,g}], "h" /* horas perdidas */, "obs" } ],   // ⚠️ Falhou na Fila (1.48.0); cada uma lança perdas em estoque com "falhaId"
+  // config (1.48.0): "pixChave", "pixNome", "pixCidade" (Pix só no dados.json, nunca no código); "canais": [{ "nome", "pct", "fixo" }];
+  //   "manut": [{ "id", "nome", "cadaH", "feitoH" /* horas impressas quando fez; null = começa agora */ }]
   "backups": [ { "id" /* arquivo no Drive */, "data" } ], "ultimoBackup": "AAAA-MM-DD",   // cópia semanal (1.16.0); config.backupPasta se precisou criar pasta  // arredondar: nao | 1 | 90 | 5
   "impressoras": [ { "id", "nome", "preparoMin" /* aquecer e calibrar, 1x por impressão */, "potenciaW", "valor", "vidaUtilH", "manutHora" } ],
   "filamentos":  [ { "id", "nome" /* cor */, "marca", "material", "precoKg", "cor" /* #hex; sem = pelo nome (1.25.0) */ } ],   // cada marca + cor é um filamento
@@ -241,7 +244,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-06, versão 1.47.1)
+## Estado atual (2026-12-06, versão 1.48.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -345,6 +348,12 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   orçamento com escada de preço por quantidade (`escadaHtml`, chips `data-eq` mudam a Qtd, dica de levar a mesa cheia) e barra fixa `#oBarra` (total, custo, lucro %, impressão);
   Produtos com filtros `#pFiltros` (`filtroProd`: sem arquivo, sem arquivo de 1 peça, produzir, sem foto).
 - 1.47.1: filtros do catálogo contam junto com a busca e mostram “limpar busca” (o dono achou que o filtro não funcionava com “ban” digitado).
+- 1.48.0 (12 ideias pedidas pelo dono): lucro por hora de impressora (`lucroHora`, ranking `#pRank`); ⚠️ Falhou na Fila (`falhou`, `D.falhas`, perdas com `falhaId`, `falhaReal` em Config com "Usar X%");
+  preço por canal (`config.canais`, `precoCanal` na tabela de preços do produto); 💠 Pix (`pixPayload` BR Code + `crc16`, QR pela biblioteca qrcode-generator 1.4.4 do jsDelivr com SRI, `abrirPix`; orçamento, venda a receber, recibo);
+  🖼️ Enviar catálogo (`enviarCatalogo`, `imagemCatalogo` em canvas); 📇 Ficha do cliente (`fichaCli`, `pedirDeNovo`); 🎨 Juntar por cor na Fila (`juntarCor`, ≥ 3 pedidos);
+  🔧 Manutenção por horas impressas (`config.manut`, `horasImpressas`, `manutStatus`, `manutFiz`; vencida aparece no Hoje); previsão de filamento (`prevFil`, consumo dos últimos 30 dias; lista de compras ≤ 14 dias, Hoje ≤ 7);
+  ↶ Desfazer ao apagar (`apagar` sem confirmação, `toastDesfazer` 10 s com a cópia do D); fotos mais leves (`reduzirFoto` 480 px q 0,7 e botão em Config que reduz as já gravadas; as fotos continuam no dados.json porque o modo pasta não cria outros arquivos com segurança); tema escuro por aparelho (`p3d.tema`, filtro invert).
+- Para o dono: preencher chave, nome e cidade do Pix em Config; conferir as tarefas e horas da manutenção.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -429,3 +438,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.46.3 | 2026-12-06 | Orçamento: com mais peças que a mesa cheia o preço de cada fica no da mesa cheia (não sobe) |
 | 1.47.0 | 2026-12-06 | Geral com quadro Hoje (ações do dia); agenda da impressora na Fila (quando cada pedido fica pronto, prazo); escada de preço e barra de total/custo/lucro no orçamento; filtros rápidos no catálogo |
 | 1.47.1 | 2026-12-06 | Filtros do catálogo contam com a busca e mostram “limpar busca” |
+| 1.48.0 | 2026-12-06 | Lucro por hora de impressora, registrar falha, preço por canal, Pix com QR, enviar catálogo em imagem, ficha do cliente, juntar por cor na fila, manutenção por horas, previsão de filamento, desfazer ao apagar, fotos mais leves e tema escuro |
