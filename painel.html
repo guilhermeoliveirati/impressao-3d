@@ -864,7 +864,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.50.0";
+const VERSAO="1.50.1";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -3346,8 +3346,10 @@ async function imagemCatalogo(P,tit,sub,pg,tot){const W=1080,H=1920,PAD=40,COL=3
     g.fillStyle="#1e1b4b";g.font=`700 25px ${F}`;const ln=linhas(p.nome,CW-32,2);ln.forEach((t,k)=>g.fillText(t,x+16,y+IMG+32+k*29));
     const N=Math.max(1,Math.round(+p.unidades||1)),p1=precoQtd(p,1),pN=N>1?precoQtd(p,N):p1,yP=y+CH-16;
     g.fillStyle="#6d28d9";g.font=`800 36px ${F}`;g.fillText(brl(p1),x+16,yP);
-    if(pN<p1-0.009){const t=`${N}+ por ${brl(pN)}`;g.font=`700 21px ${F}`;const w=g.measureText(t).width+22;g.save();g.shadowColor="rgba(0,0,0,.18)";g.shadowBlur=8;g.fillStyle="#dcfce7";rr(x+CW-18-w,y+IMG-50,w,38,19);g.fill();g.restore();
-      g.fillStyle="#15803d";g.fillText(t,x+CW-18-w+11,y+IMG-24)}});
+    // 1.50.1: "3 por R$ 36,90 cada" e, mais fraco, o total (antes "3+ por", que parecia o preço das 3 juntas)
+    if(pN<p1-0.009){const t=`${N} por ${brl(pN)} cada`,t2=`total ${brl(r2(pN*N))}`;g.font=`700 21px ${F}`;const w1=g.measureText(t).width;g.font=`500 17px ${F}`;
+      const w=Math.max(w1,g.measureText(t2).width)+24,bx=x+CW-18-w,by=y+IMG-70;g.save();g.shadowColor="rgba(0,0,0,.18)";g.shadowBlur=8;g.fillStyle="#dcfce7";rr(bx,by,w,58,16);g.fill();g.restore();
+      g.fillStyle="#15803d";g.font=`700 21px ${F}`;g.fillText(t,bx+12,by+25);g.globalAlpha=.75;g.font=`500 17px ${F}`;g.fillText(t2,bx+12,by+47);g.globalAlpha=1}});
   g.fillStyle="#6d28d9";g.font=`500 24px ${F}`;g.textAlign="center";g.fillText("preço por unidade · levando mais, cada peça sai mais barata",W/2,H-28);g.textAlign="left";
   return await new Promise(r=>c.toBlob(r,"image/jpeg",.9))}
 
@@ -3480,6 +3482,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.50.1",data:"2026-12-06",titulo:"Selo de preço do catálogo mais claro",itens:[
+    {novo:"No catálogo, o selo verde agora diz “3 por R$ 36,90 cada” e mostra o total mais fraco embaixo (total R$ 110,70). Antes dizia “3+ por R$ 36,90” e parecia o preço das 3 juntas.",
+     uso:"Produtos › 🖼️ Enviar catálogo, como antes."}]},
   {v:"1.50.0",data:"2026-12-06",titulo:"Catálogo novo, energia real, limpeza da placa e manutenção semanal",itens:[
     {novo:"O catálogo virou imagens no formato de status (1080 × 1920), com 12 produtos em cada, nome em até 2 linhas, preço grande e o selo do preço levando mais. Só entram produtos com foto.",
      uso:"Produtos › 🖼️ Enviar catálogo: marque os produtos, toque em Gerar imagens e em Enviar."},
