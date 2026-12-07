@@ -741,6 +741,7 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
     <form class="f" id="fCfg" onsubmit="return false">
       <label>Energia (R$ por kWh)<input data-c="energiaKwh" type="number" step="0.01" min="0"></label>
       <label>Mão de obra (R$ por hora)<input data-c="maoDeObraHora" type="number" step="0.5" min="0"></label>
+      <label title="Tirar as peças e limpar a placa, a cada impressão (mesa). Entra no tempo e na mão de obra de todos os produtos">Limpar a placa a cada mesa (min)<input data-c="limparMesaMin" type="number" step="1" min="0" placeholder="10"></label>
       <label>Perda / falhas padrão (%)<input data-c="falhaPct" type="number" step="1" min="0"></label>
       <label>Margem de lucro padrão (%)<input data-c="margemPct" type="number" step="1" min="0"></label>
       <label>Quanto quero sobrar por mês (R$)<input data-c="metaSobra" type="number" step="10" min="0"></label>
@@ -749,6 +750,9 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
         <option value="nao">Não arredondar</option><option value="1">Para cima, R$ 1</option><option value="90">Terminar em ,90</option><option value="5">Para cima, R$ 5</option></select></label>
     </form>
     <p class="muted" id="cfgFalhaReal"></p>
+    <div class="calc" style="margin-top:8px"><b>⚡ Consumo real pela tomada inteligente</b>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><label style="display:flex;flex-direction:column;gap:2px">Total medido (kWh)<input id="tmKwh" type="number" step="0.01" min="0" style="width:130px"></label>
+      <label style="display:flex;flex-direction:column;gap:2px">Medindo desde<input id="tmDesde" type="date"></label></div><div id="tmRes" style="margin-top:6px"></div></div>
     <p class="muted">Energia: veja na conta de luz (valor total ÷ kWh). Mão de obra: quanto vale uma hora do seu trabalho manual (coloque 0 se quiser que esse tempo conte como lucro).
       Perdas: impressões que falham, suportes e purga. Margem: quanto somar em cima do custo (100% = preço é o dobro do custo).</p>
   </div>
@@ -790,7 +794,7 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
   <div class="grid2">
     <div class="card"><h2>🔧 Manutenção da impressora</h2><div id="cfgManut" class="mlist"></div>
       <button class="btn sm sec2" id="cfgAddManut" style="margin-top:8px">＋ Tarefa</button>
-      <p class="muted">Conta as horas impressas (vendas, produção para o estoque e falhas). Ao fazer a tarefa, toque em ✓ Fiz: a contagem recomeça. Quando vence, aparece no 📋 Hoje.</p></div>
+      <p class="muted">Cada tarefa conta por dias ou por horas impressas (vendas, produção para o estoque e falhas). Limpar a placa a cada mesa fica em Custos de produção. Ao fazer a tarefa, toque em ✓ Fiz: a contagem recomeça. Quando vence, aparece no 📋 Hoje.</p></div>
     <div class="card"><h2>🎨 Aparência e arquivo</h2>
       <label style="display:flex;flex-direction:column;gap:4px;max-width:260px">Tema (só neste aparelho)<select id="cfgTema"><option value="claro">☀️ Claro</option><option value="escuro">🌙 Escuro</option><option value="auto">🌓 Automático (do aparelho)</option></select></label>
       <p id="cfgFotos" class="muted"></p>
@@ -860,7 +864,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.49.0";
+const VERSAO="1.50.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1079,7 +1083,10 @@ const TAXAS_PADRAO={"Dinheiro":0,"Pix":0,"Débito":0.0137,"Crédito 1x":0.0315,"
 function normalizar(){
   D.falhas??=[]; // 1.48.0: impressões que falharam
   D.config.canais??=[]; // 1.48.0: canais de venda (Shopee, Mercado Livre…): taxa % + valor fixo por venda
-  D.config.manut??=[{id:"m1",nome:"Limpar a placa (água e sabão)",cadaH:50,feitoH:null},{id:"m2",nome:"Lubrificar os eixos",cadaH:200,feitoH:null},{id:"m3",nome:"Limpar ou trocar o bico",cadaH:500,feitoH:null}]; // feitoH null = começa a contar de hoje
+  D.config.manut??=[{id:"m2",nome:"Lubrificar os eixos",cadaD:7,feitoEm:hoje()},{id:"m3",nome:"Limpar o bico",cadaD:7,feitoEm:hoje()}];
+  // 1.50.0 (pedido do dono): limpar a placa é a cada mesa (vai para o custo, Config › Limpar a placa) e lubrificar/bico é 1 vez por semana
+  if(!D.config.manutV){D.config.manut=D.config.manut.filter(m=>!/placa/i.test(m.nome));
+    D.config.manut.forEach(m=>{if(m.id==="m2"||m.id==="m3"){m.cadaD=7;delete m.cadaH;m.feitoEm??=hoje();if(m.id==="m3")m.nome="Limpar o bico"}});D.config.manutV=2}
   D.versao??=1;D.proximoId??=1;
   D.taxas??={...TAXAS_PADRAO};
   D.config={energiaKwh:0.95,maoDeObraHora:25,falhaPct:10,margemPct:100,arredondar:"90",estoqueMinimoG:200,metaSobra:0,
@@ -1160,10 +1167,11 @@ function custoProduto(p,pk=precoKgDe){ // pk: preço do kg de cada filamento (pa
   const maquina=h*((+imp.valor||0)/Math.max(1,+imp.vidaUtilH||1)+(+imp.manutHora||0));
   const falhaPct=p.falhaPct??C.falhaPct;
   const falha=(fil+energia+maquina)*falhaPct/100;
-  const mao=(+p.maoMin||0)/60*C.maoDeObraHora;
+  const limpa=+(C.limparMesaMin??10)||0, maoMin=(+p.maoMin||0)+limpa; // 1.50.0: limpar a placa a cada mesa (Config, padrão 10 min)
+  const mao=maoMin/60*C.maoDeObraHora;
   const insumos=custoInsumos(p), extras=(+p.extras||0)+insumos; // extras por peça + materiais por unidade (1.24.0)
   const impressao=fil+energia+maquina+falha+mao;
-  return{fil,energia,maquina,falha,mao,extras,insumos,impressao,un,horas:h,hMao:(+p.maoMin||0)/60,gramas,kwh,falhaPct,prep,tPeca:p.porPeca?t:null,
+  return{fil,energia,maquina,falha,mao,extras,insumos,impressao,un,horas:h,hMao:maoMin/60,limpaMin:limpa,gramas,kwh,falhaPct,prep,tPeca:p.porPeca?t:null,
     unit:impressao/un+extras};
 }
 function arredondar(v){
@@ -1213,7 +1221,7 @@ function renderHoje(){const hj=hoje(),am=maisDias(1),F=filaProd(),L=[],lin=(ic,t
   const naFila=new Set(F.filter(ehEstoqueOrc).flatMap(o=>(o.itens||[]).map(x=>x.produtoId)));
   faltaPronto().forEach(x=>naFila.has(x.p.id)?lin("🔔",`Produzir <b>${esc(x.p.nome)}</b>`,`tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)} · já tem lote na fila`,verFila)
     :lin("🔔",`Produzir <b>${esc(x.p.nome)}</b>`,`tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)}`,`<button class="btn sm" onclick="porNaFila('${x.p.id}')">▶ Pôr na fila</button>`));
-  manutStatus().filter(m=>m.falta<=0).forEach(m=>lin("🔧",`Manutenção: <b>${esc(m.nome)}</b>`,`a cada ${num(m.cadaH,0)} h · já são ${num(m.desde,0)} h`,`<button class="btn sm" onclick="manutFiz('${m.id}')">✓ Fiz</button>`));
+  manutStatus().filter(m=>m.falta<=0).forEach(m=>lin("🔧",`Manutenção: <b>${esc(m.nome)}</b>`,`${m.txtCada} · já são ${num(m.desde,0)} ${m.u(m.desde)}`,`<button class="btn sm" onclick="manutFiz('${m.id}')">✓ Fiz</button>`));
   const AC=new Set(acabando().map(x=>x.f.id));
   acabando().forEach(x=>lin("🧵",`<b>${esc(nomeFil(x.f))}</b> acabando`,`${fmtG(x.saldo)} no estoque${prevFil(x.f.id)?" · "+prevFil(x.f.id).txt.replace(/^⏳ /,""):""}`,`<button class="btn sm sec2" onclick="$('#btnListaCompras').click()">🛒 Lista de compras</button>`));
   D.filamentos.filter(f=>!AC.has(f.id)&&(prevFil(f.id)?.dias??99)<=7).forEach(f=>lin("⏳",`<b>${esc(nomeFil(f))}</b> ${prevFil(f.id).txt.replace(/^⏳ /,"")}`,`pelo consumo dos últimos 30 dias`,`<button class="btn sm sec2" onclick="abrirEstoque();setTimeout(()=>$('#btnListaCompras').click(),300)">🛒 Lista de compras</button>`));
@@ -3221,6 +3229,7 @@ window.apagarCfg=async(col,id)=>{const n=usos(col,id),x=D[col].find(y=>y.id===id
 $("#cfgAddImp").onclick=()=>{D.impressoras.push({id:novoId("i"),nome:"Impressora "+(D.impressoras.length+1),potenciaW:120,valor:2500,vidaUtilH:4000,manutHora:0.3,preparoMin:7});salvar();renderConfig()};
 
 function renderConfig(){renderConfig148();
+  if(document.activeElement?.id!=="tmKwh"&&document.activeElement?.id!=="tmDesde"){$("#tmKwh").value=D.config.tomadaKwh||"";$("#tmDesde").value=D.config.tomadaDesde||""}calcTomada();
   document.querySelectorAll("#fCfg [data-c],#fCfg2 [data-c],#fCfg3 [data-c]").forEach(el=>el.value=D.config[el.dataset.c]??"");
   $('#fCfg2 [data-c="socios"]').placeholder=socios().join(", ");
   {const t=pctsLucro().soma;$("#cfgDivInfo").innerHTML=t===100?"Soma: 100% ✓":`<span class="taxa">A soma dá ${num(t)}%, não 100%.</span> O painel divide na mesma proporção: ${pctsLucro().txt}.`}
@@ -3296,34 +3305,51 @@ function falhaReal(dias=90){const ini=maisDias(-dias),perd=soma(D.falhas.filter(
   return{perd,usado,pct:usado+perd>0?perd/(usado+perd):null,n:D.falhas.filter(f=>f.data>=ini).length}}
 
 /* 5. Enviar catálogo: imagem com foto, nome e preço por quantidade dos produtos marcados */
-window.enviarCatalogo=()=>{const L=D.produtos.slice().sort((a,b)=>(!!b.foto-!!a.foto)||a.nome.localeCompare(b.nome,"pt-BR")),sel=new Set(LS.get("catSel")||L.filter(p=>p.foto).map(p=>p.id));
-  abrirModal(`<h2>🖼️ Enviar catálogo</h2><p class="muted" style="margin-top:0">Marque os produtos. A imagem leva a foto, o nome e o preço (de 1 peça e da mesa cheia).</p>
-    <label style="display:flex;flex-direction:column;gap:4px">Título<input id="ctTit" value="${esc(LS.get("catTit")||"Catálogo")}" maxlength="40"></label>
-    <div class="row" style="gap:6px;margin:8px 0"><button type="button" class="btn sm sec2" id="ctTodos">Marcar todos</button><button type="button" class="btn sm sec2" id="ctNenhum">Desmarcar</button></div>
-    <div id="ctLista" style="max-height:40vh;overflow:auto;border:1px solid var(--brd);border-radius:10px;padding:4px 10px">${L.map(p=>`<label class="fatPl"><input type="checkbox" data-p="${p.id}"${sel.has(p.id)?" checked":""} style="width:20px;height:20px;min-height:0;flex:none">${p.foto?`<img src="${p.foto}" alt="">`:""}<span style="flex:1">${esc(p.nome)}<br><small class="muted">${brl(precoQtd(p,1))}${p.foto?"":" · sem foto"}</small></span></label>`).join("")}</div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="ctGerar">Gerar imagem</button></div><div id="ctRes"></div>`);
-  const marca=v=>document.querySelectorAll("#ctLista [data-p]").forEach(c=>c.checked=v);$("#ctTodos").onclick=()=>marca(true);$("#ctNenhum").onclick=()=>marca(false);
+/* 1.50.0: catálogo refeito: páginas 1080×1920 (formato de status), 12 produtos por página, só produtos com foto,
+   nome em até 2 linhas, preço grande e "levando N: R$ X cada" em selo. Envia todas as páginas juntas. */
+window.enviarCatalogo=()=>{const L=D.produtos.filter(p=>p.foto).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")),sem=D.produtos.filter(p=>!p.foto),
+    salvo=LS.get("catSel"),sel=new Set(Array.isArray(salvo)&&salvo.some(id=>L.some(p=>p.id===id))?salvo:L.map(p=>p.id));
+  abrirModal(`<h2>🖼️ Enviar catálogo</h2><p class="muted" style="margin-top:0">Marque os produtos. Sai uma imagem para cada 12 produtos (formato de status do WhatsApp e do Instagram), com foto, nome e preço.</p>
+    <label style="display:flex;flex-direction:column;gap:4px">Título<input id="ctTit" value="${esc(LS.get("catTit")||"Catálogo")}" maxlength="30"></label>
+    <label style="display:flex;flex-direction:column;gap:4px;margin-top:6px">Frase embaixo do título<input id="ctSub" value="${esc(LS.get("catSub")||"Peças impressas em 3D · encomende pelo WhatsApp")}" maxlength="60"></label>
+    <div class="row" style="gap:6px;margin:8px 0;align-items:center"><button type="button" class="btn sm sec2" id="ctTodos">Marcar todos</button><button type="button" class="btn sm sec2" id="ctNenhum">Desmarcar</button><span class="muted" id="ctConta"></span></div>
+    <div id="ctLista" style="max-height:36vh;overflow:auto;border:1px solid var(--brd);border-radius:10px;padding:4px 10px">${L.map(p=>`<label class="fatPl"><input type="checkbox" data-p="${p.id}"${sel.has(p.id)?" checked":""} style="width:20px;height:20px;min-height:0;flex:none"><img src="${p.foto}" alt=""><span style="flex:1">${esc(p.nome)}<br><small class="muted">${brl(precoQtd(p,1))}</small></span></label>`).join("")}</div>
+    ${sem.length?`<p class="muted" style="font-size:.82rem;margin:6px 0 0">Sem foto, ficam de fora: ${sem.map(p=>esc(p.nome)).join(", ")}. Coloque a foto em Produtos › Editar.</p>`:""}
+    <div class="row" style="margin-top:10px"><button class="btn" id="ctGerar">Gerar imagens</button></div><div id="ctRes"></div>`);
+  const conta=()=>{const n=document.querySelectorAll("#ctLista [data-p]:checked").length;$("#ctConta").textContent=`${n} produto${n===1?"":"s"} · ${Math.ceil(n/12)} imagem${Math.ceil(n/12)===1?"":"ns"}`};
+  const marca=v=>{document.querySelectorAll("#ctLista [data-p]").forEach(c=>c.checked=v);conta()};$("#ctTodos").onclick=()=>marca(true);$("#ctNenhum").onclick=()=>marca(false);
+  $("#ctLista").onchange=conta;conta();
   $("#ctGerar").onclick=async()=>{const ids=[...document.querySelectorAll("#ctLista [data-p]:checked")].map(c=>c.dataset.p);if(!ids.length)return avisar("Marque pelo menos um produto.");
-    LS.set("catSel",ids);LS.set("catTit",$("#ctTit").value.trim());$("#ctRes").innerHTML='<p class="muted">montando…</p>';
-    const blob=await imagemCatalogo(ids.map(i=>D.produtos.find(p=>p.id===i)),$("#ctTit").value.trim()||"Catálogo"),url=URL.createObjectURL(blob),arq=new File([blob],"catalogo.png",{type:"image/png"});
-    $("#ctRes").innerHTML=`<img src="${url}" alt="Catálogo" style="width:100%;border-radius:12px;border:1px solid var(--brd);margin-top:10px"><div class="row" style="margin-top:8px"><button class="btn" id="ctEnviar">📤 Enviar imagem</button></div>`;
-    $("#ctEnviar").onclick=async()=>{if(navigator.canShare?.({files:[arq]})){try{await navigator.share({files:[arq]});return}catch(e){if(e.name==="AbortError")return}}
-      const a=document.createElement("a");a.href=url;a.download=arq.name;document.body.append(a);a.click();a.remove();status("imagem baixada: anexe no WhatsApp ou Instagram")}}};
-async function imagemCatalogo(P,tit){const W=1080,PAD=48,COL=2,GAP=28,CW=(W-2*PAD-GAP)/COL,IMG=CW,CH=IMG+150,F="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
-  const fotos=await Promise.all(P.map(async p=>{if(!p.foto)return null;try{const im=new Image();im.src=p.foto;await im.decode();return im}catch{return null}}));
-  const linhas=Math.ceil(P.length/COL),H=220+linhas*(CH+GAP)+60,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
+    const tit=$("#ctTit").value.trim()||"Catálogo",sub=$("#ctSub").value.trim();LS.set("catSel",ids);LS.set("catTit",tit);LS.set("catSub",sub);$("#ctRes").innerHTML='<p class="muted">montando…</p>';
+    const P=ids.map(i=>D.produtos.find(p=>p.id===i)),pags=Math.ceil(P.length/12),arqs=[];
+    for(let k=0;k<pags;k++){const b=await imagemCatalogo(P.slice(k*12,k*12+12),tit,sub,k+1,pags);arqs.push(new File([b],`catalogo-${k+1}.jpg`,{type:"image/jpeg"}))}
+    const urls=arqs.map(f=>URL.createObjectURL(f));
+    $("#ctRes").innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px">${urls.map((u,k)=>`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Página ${k+1}" style="width:100%;border-radius:10px;border:1px solid var(--brd)"></a>`).join("")}</div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="ctEnviar">📤 Enviar ${arqs.length>1?`as ${arqs.length} imagens`:"a imagem"}</button></div>`;
+    $("#ctEnviar").onclick=async()=>{if(navigator.canShare?.({files:arqs})){try{await navigator.share({files:arqs});return}catch(e){if(e.name==="AbortError")return}}
+      arqs.forEach((f,k)=>{const a=document.createElement("a");a.href=urls[k];a.download=f.name;document.body.append(a);a.click();a.remove()});status("imagens baixadas: anexe no WhatsApp ou Instagram")}}};
+async function imagemCatalogo(P,tit,sub,pg,tot){const W=1080,H=1920,PAD=40,COL=3,GAP=20,TOP=200,ROWS=4,CW=(W-2*PAD-GAP*(COL-1))/COL,CH=(H-TOP-70-GAP*(ROWS-1))/ROWS,IMG=CH-128,F="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
+  const fotos=await Promise.all(P.map(async p=>{try{const im=new Image();im.src=p.foto;await im.decode();return im}catch{return null}}));
+  const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
   const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
   const corta=(t,w)=>{if(g.measureText(t).width<=w)return t;while(t.length>1&&g.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"};
-  g.fillStyle="#f1f5f9";g.fillRect(0,0,W,H);g.fillStyle="#6d28d9";g.fillRect(0,0,W,180);
-  g.fillStyle="#fff";g.font=`700 64px ${F}`;g.fillText(corta(tit,W-2*PAD),PAD,105);g.font=`400 30px ${F}`;g.fillText("Peças impressas em 3D · peça pelo WhatsApp",PAD,150);
-  P.forEach((p,i)=>{const x=PAD+(i%COL)*(CW+GAP),y=220+Math.floor(i/COL)*(CH+GAP),im=fotos[i];
-    g.fillStyle="#fff";rr(x,y,CW,CH,24);g.fill();g.save();rr(x,y,CW,IMG,24);g.clip();
-    if(im){const k=Math.max(IMG/im.width,IMG/im.height),w=im.width*k,h=im.height*k;g.drawImage(im,x+(CW-w)/2,y+(IMG-h)/2,w,h)}else{g.fillStyle="#e2e8f0";g.fillRect(x,y,CW,IMG);g.font=`120px ${F}`;g.textAlign="center";g.fillText("🧊",x+CW/2,y+IMG/2+40);g.textAlign="left"}
-    g.restore();g.fillStyle="#0f172a";g.font=`600 36px ${F}`;g.fillText(corta(p.nome,CW-40),x+20,y+IMG+52);
-    const N=Math.max(1,Math.round(+p.unidades||1)),p1=precoQtd(p,1),pN=N>1?precoQtd(p,N):p1;
-    g.fillStyle="#6d28d9";g.font=`700 40px ${F}`;g.fillText(brl(p1),x+20,y+IMG+105);
-    if(pN<p1-0.009){g.fillStyle="#15803d";g.font=`500 28px ${F}`;g.textAlign="right";g.fillText(`${N}+ un: ${brl(pN)} cada`,x+CW-20,y+IMG+103);g.textAlign="left"}});
-  return await new Promise(r=>c.toBlob(r,"image/png"))}
+  const linhas=(t,w,n)=>{const P=t.split(" "),L=[];let a="";P.forEach(x=>{const b=a?a+" "+x:x;if(g.measureText(b).width<=w)a=b;else{if(a)L.push(a);a=x}});if(a)L.push(a);
+    return L.length>n?[...L.slice(0,n-1),corta(L.slice(n-1).join(" "),w)]:L};
+  // fundo e cabeçalho
+  const gr=g.createLinearGradient(0,0,W,TOP);gr.addColorStop(0,"#5b21b6");gr.addColorStop(1,"#7c3aed");g.fillStyle="#f5f3ff";g.fillRect(0,0,W,H);g.fillStyle=gr;g.fillRect(0,0,W,TOP-30);
+  g.fillStyle="#fff";g.font=`800 66px ${F}`;g.fillText(corta(tit,W-2*PAD-140),PAD,92);g.font=`400 30px ${F}`;g.globalAlpha=.9;g.fillText(corta(sub||"",W-2*PAD),PAD,136);g.globalAlpha=1;
+  if(tot>1){g.font=`600 28px ${F}`;g.textAlign="right";g.fillText(`${pg}/${tot}`,W-PAD,92);g.textAlign="left"}
+  P.forEach((p,i)=>{const x=PAD+(i%COL)*(CW+GAP),y=TOP+Math.floor(i/COL)*(CH+GAP),im=fotos[i];
+    g.save();g.shadowColor="rgba(76,29,149,.12)";g.shadowBlur=18;g.shadowOffsetY=6;g.fillStyle="#fff";rr(x,y,CW,CH,26);g.fill();g.restore();
+    g.save();rr(x+10,y+10,CW-20,IMG-10,18);g.clip();g.fillStyle="#f1f5f9";g.fillRect(x,y,CW,IMG);
+    if(im){const k=Math.max((CW-20)/im.width,(IMG-10)/im.height),w=im.width*k,h=im.height*k;g.drawImage(im,x+10+(CW-20-w)/2,y+10+(IMG-10-h)/2,w,h)}g.restore();
+    g.fillStyle="#1e1b4b";g.font=`700 25px ${F}`;const ln=linhas(p.nome,CW-32,2);ln.forEach((t,k)=>g.fillText(t,x+16,y+IMG+32+k*29));
+    const N=Math.max(1,Math.round(+p.unidades||1)),p1=precoQtd(p,1),pN=N>1?precoQtd(p,N):p1,yP=y+CH-16;
+    g.fillStyle="#6d28d9";g.font=`800 36px ${F}`;g.fillText(brl(p1),x+16,yP);
+    if(pN<p1-0.009){const t=`${N}+ por ${brl(pN)}`;g.font=`700 21px ${F}`;const w=g.measureText(t).width+22;g.save();g.shadowColor="rgba(0,0,0,.18)";g.shadowBlur=8;g.fillStyle="#dcfce7";rr(x+CW-18-w,y+IMG-50,w,38,19);g.fill();g.restore();
+      g.fillStyle="#15803d";g.fillText(t,x+CW-18-w+11,y+IMG-24)}});
+  g.fillStyle="#6d28d9";g.font=`500 24px ${F}`;g.textAlign="center";g.fillText("preço por unidade · levando mais, cada peça sai mais barata",W/2,H-28);g.textAlign="left";
+  return await new Promise(r=>c.toBlob(r,"image/jpeg",.9))}
 
 /* 6. Ficha do cliente: compras, último pedido, preferidos e "pedir de novo" (orçamento novo com os itens da última compra, preços de hoje) */
 window.fichaCli=id=>{const c=D.clientes.find(x=>x.id===id);if(!c)return;
@@ -3356,11 +3382,23 @@ window.aplicarJuntarCor=async()=>{const j=juntarCor();if(!j)return;
   [...j.imp,...j.nova,...j.resto].forEach((o,i)=>o.ordem=i);salvar();renderProducao();status("fila reordenada por cor")};
 
 /* 8. Manutenção por horas impressas */
-function horasImpressas(){let h=0;
-  D.vendas.forEach(v=>(v.itens||[]).forEach(x=>{h+=hImprimir(x,qtdMat(x))}));
-  estocados().forEach(o=>(o.itens||[]).forEach(x=>{h+=x.real?((+x.real.prepMin||0)+(+x.real.modeloMin||0))/60:hImprimir(x,+x.qtd||0)}));
-  h+=soma(D.falhas,f=>+f.h||0);return h}
-function manutStatus(){const H=horasImpressas();let novo=false;(D.config.manut||[]).forEach(m=>{if(m.feitoH==null){m.feitoH=r2(H);novo=true}});if(novo&&fonte)setTimeout(salvar,0);return(D.config.manut||[]).map(m=>{const desde=Math.max(0,H-(+m.feitoH||0));return{...m,desde,falta:(+m.cadaH||0)-desde}})}
+function horasImpressas(desde=""){let h=0;
+  D.vendas.filter(v=>v.data>=desde).forEach(v=>(v.itens||[]).forEach(x=>{h+=hImprimir(x,qtdMat(x))}));
+  estocados().filter(o=>(o.estocadoEm||o.data)>=desde).forEach(o=>(o.itens||[]).forEach(x=>{h+=x.real?((+x.real.prepMin||0)+(+x.real.modeloMin||0))/60:hImprimir(x,+x.qtd||0)}));
+  h+=soma(D.falhas.filter(f=>f.data>=desde),f=>+f.h||0);return h}
+/* 1.50.0: ⚡ consumo real pela tomada inteligente: kWh medidos ÷ horas impressas no mesmo período = potência média (W) da impressora */
+function calcTomada(){const k=+$("#tmKwh").value||0,d=$("#tmDesde").value||"",h=horasImpressas(d),el=$("#tmRes");
+  if(!(k>0)||!(h>0)){el.innerHTML=k>0?"Nenhuma hora impressa registrada nesse período.":"";return}
+  const w=Math.round(k*1000/h),imp=D.impressoras[0];
+  el.innerHTML=`${num(k,2)} kWh ÷ ${num(h,0)} h impressas = <b>${num(w,0)} W</b> em média (hoje: ${num(+imp?.potenciaW||0,0)} W). Energia por hora de impressão: <b>${brl(w/1000*(+D.config.energiaKwh||0))}</b>.
+    <button class="btn sm" type="button" onclick="usarTomada(${w})">Usar ${num(w,0)} W</button>
+    <br><small>Conta só o que foi registrado (vendas, produção para o estoque e falhas). Impressão que não entrou no painel faz a média sair maior.</small>`}
+window.usarTomada=w=>{const imp=D.impressoras[0];if(!imp)return;imp.potenciaW=w;D.config.tomadaKwh=+$("#tmKwh").value||0;D.config.tomadaDesde=$("#tmDesde").value||"";salvar();render();status(`potência da ${imp.nome}: ${w} W`)};
+// 1.50.0: tarefa por horas impressas (cadaH) ou por dias (cadaD, desde feitoEm)
+const diasEntre=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
+function manutStatus(){const H=horasImpressas();let novo=false;(D.config.manut||[]).forEach(m=>{if(m.cadaD){if(!m.feitoEm){m.feitoEm=hoje();novo=true}}else if(m.feitoH==null){m.feitoH=r2(H);novo=true}});if(novo&&fonte)setTimeout(salvar,0);
+  return(D.config.manut||[]).map(m=>{const dias=!!m.cadaD,cada=dias?+m.cadaD:(+m.cadaH||0),desde=dias?Math.max(0,diasEntre(m.feitoEm,hoje())):Math.max(0,H-(+m.feitoH||0)),u=dias?(n=>n===1?"dia":"dias"):(()=>"h");
+    return{...m,dias,cada,desde,falta:cada-desde,u,txtCada:dias?(cada===7?"toda semana":`a cada ${num(cada,0)} ${u(cada)}`):`a cada ${num(cada,0)} h`}})}
 window.manutFiz=id=>{const m=(D.config.manut||[]).find(x=>x.id===id);if(!m)return;m.feitoH=r2(horasImpressas());m.feitoEm=hoje();salvar();render();status(`“${m.nome}” feito: a contagem recomeçou`)};
 
 /* 9. Previsão: quando cada filamento acaba, pelo consumo dos últimos 30 dias (peças, produção para estoque e perdas) */
@@ -3380,22 +3418,27 @@ function renderConfig148(){_prev=null;
     <td class="n"><input data-cn="${i}" data-k="fixo" type="number" step="0.01" min="0" value="${k.fixo??""}" style="width:90px;text-align:right"></td>
     <td><button class="btn sm del" data-cnrm="${i}">✕</button></td></tr>`).join("")||`<tr><td colspan="4" class="muted">Nenhum canal. Toque em ＋ Canal.</td></tr>`);
   const H=horasImpressas();
-  $("#cfgManut").innerHTML=`<p class="muted" style="margin:0 0 4px">Horas impressas até hoje: <b>${num(H,0)} h</b></p>`+manutStatus().map(m=>{const f=m.cadaH>0?Math.min(1,m.desde/m.cadaH):0,cor=f>=1?"var(--bad)":f>=.8?"#d97706":"#16a34a";
+  $("#cfgManut").innerHTML=`<p class="muted" style="margin:0 0 4px">Horas impressas até hoje: <b>${num(H,0)} h</b></p>`+manutStatus().map(m=>{const f=m.cada>0?Math.min(1,m.desde/m.cada):0,cor=f>=1?"var(--bad)":f>=.8?"#d97706":"#16a34a";
     return`<div class="lin"><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><input data-mn="${m.id}" data-k="nome" value="${esc(m.nome)}" style="flex:1;min-width:150px">
-      <span class="muted">a cada</span><input data-mn="${m.id}" data-k="cadaH" type="number" min="1" step="1" value="${m.cadaH}" style="width:80px;text-align:right"><span class="muted">h</span>
+      <span class="muted">a cada</span><input data-mn="${m.id}" data-k="cada" type="number" min="1" step="1" value="${m.cada}" style="width:70px;text-align:right"><select data-mn="${m.id}" data-k="unid" style="width:auto"><option value="d"${m.dias?" selected":""}>dias</option><option value="h"${m.dias?"":" selected"}>horas impressas</option></select>
       <button class="btn sm" onclick="manutFiz('${m.id}')">✓ Fiz</button><button class="btn sm del" data-mnrm="${m.id}">✕</button></div>
       <div class="bar"><i style="width:${(f*100).toFixed(0)}%;background:${cor}"></i></div>
-      <small class="${m.falta<=0?"taxa":"muted"}">${m.falta<=0?`vencida: ${num(m.desde,0)} h desde a última vez`:`${num(m.desde,0)} de ${num(m.cadaH,0)} h · faltam ${num(m.falta,0)} h`}${m.feitoEm?` · feita em ${fmtData(m.feitoEm)}`:""}</small></div>`}).join("");
+      <small class="${m.falta<=0?"taxa":"muted"}">${m.falta<=0?`vencida: ${num(m.desde,0)} ${m.u(m.desde)} desde a última vez`:`${num(m.desde,0)} de ${num(m.cada,0)} ${m.u(m.cada)} · faltam ${num(m.falta,0)} ${m.u(m.falta)}`}${m.feitoEm?` · feita em ${fmtData(m.feitoEm)}`:""}</small></div>`}).join("");
   {const r=falhaReal();$("#cfgFalhaReal").innerHTML=r.n?`⚠️ <b>Falha real</b> nos últimos 90 dias: <b>${pct(r.pct)}</b> (${fmtG(r.perd)} perdidos em ${r.n} falha${r.n>1?"s":""}, de ${fmtG(r.usado+r.perd)}). <button class="btn sm sec2" type="button" onclick="D.config.falhaPct=${Math.max(1,Math.round(r.pct*100))};salvar();renderConfig()">Usar ${Math.max(1,Math.round(r.pct*100))}%</button>`
     :"Registre as impressões que falham (Produção › ⚠️ Falhou) e o painel mostra aqui a sua taxa real de falha."}
   $("#cfgTema").value=LS.get("tema")||"claro";
   {const tot=JSON.stringify(D).length,fo=soma(D.produtos,p=>(p.foto||"").length);$("#cfgFotos").innerHTML=`O dados.json tem <b>${num(tot/1048576,2)} MB</b>; as fotos são <b>${pct(tot?fo/tot:0)}</b> disso (${D.produtos.filter(p=>p.foto).length} fotos). Fotos mais leves deixam o painel abrir e salvar mais rápido no celular.`}}
+$("#tmKwh").oninput=$("#tmDesde").onchange=calcTomada;
 $("#cfgTema").onchange=e=>{LS.set("tema",e.target.value);aplicarTema()};
 $("#cfgAddCanal").onclick=()=>{D.config.canais.push({nome:"",pct:0,fixo:0});salvar();renderConfig()};
 $("#tCanais").addEventListener("change",e=>{const i=e.target.dataset.cn;if(i==null)return;const k=D.config.canais[+i],c=e.target.dataset.k;k[c]=c==="nome"?e.target.value.trim():(+e.target.value||0);salvar()});
 $("#tCanais").addEventListener("click",e=>{const i=e.target.dataset.cnrm;if(i==null)return;D.config.canais.splice(+i,1);salvar();renderConfig()});
-$("#cfgAddManut").onclick=()=>{D.config.manut.push({id:novoId("m"),nome:"Nova tarefa",cadaH:100,feitoH:r2(horasImpressas())});salvar();renderConfig()};
-$("#cfgManut").addEventListener("change",e=>{const m=D.config.manut.find(x=>x.id===e.target.dataset.mn);if(!m)return;const c=e.target.dataset.k;m[c]=c==="nome"?e.target.value.trim():Math.max(1,+e.target.value||1);salvar();renderConfig()});
+$("#cfgAddManut").onclick=()=>{D.config.manut.push({id:novoId("m"),nome:"Nova tarefa",cadaD:7,feitoEm:hoje()});salvar();renderConfig()};
+$("#cfgManut").addEventListener("change",e=>{const m=D.config.manut.find(x=>x.id===e.target.dataset.mn);if(!m)return;const c=e.target.dataset.k,v=e.target.value;
+  if(c==="nome")m.nome=v.trim();
+  else if(c==="cada"){const n=Math.max(1,Math.round(+v||1));m.cadaD?m.cadaD=n:m.cadaH=n}
+  else if(c==="unid"){const n=m.cadaD||m.cadaH||7;if(v==="d"){m.cadaD=n;delete m.cadaH;m.feitoEm??=hoje()}else{m.cadaH=n;delete m.cadaD;m.feitoH=r2(horasImpressas())}}
+  salvar();renderConfig()});
 $("#cfgManut").addEventListener("click",e=>{const id=e.target.dataset.mnrm;if(!id)return;D.config.manut=D.config.manut.filter(x=>x.id!==id);salvar();renderConfig()});
 // 11. fotos mais leves: refaz cada foto em até 480 px (JPEG 0,7); só troca se ficar menor
 $("#cfgReduzFotos").onclick=async()=>{const L=D.produtos.filter(p=>p.foto);if(!L.length)return avisar("Nenhum produto com foto.");
@@ -3437,6 +3480,15 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.50.0",data:"2026-12-06",titulo:"Catálogo novo, energia real, limpeza da placa e manutenção semanal",itens:[
+    {novo:"O catálogo virou imagens no formato de status (1080 × 1920), com 12 produtos em cada, nome em até 2 linhas, preço grande e o selo do preço levando mais. Só entram produtos com foto.",
+     uso:"Produtos › 🖼️ Enviar catálogo: marque os produtos, toque em Gerar imagens e em Enviar."},
+    {novo:"Config › Custos de produção tem o ⚡ consumo real pela tomada inteligente: o painel divide os kWh medidos pelas horas impressas e mostra a potência média da impressora.",
+     uso:"Digite o total de kWh do app da tomada e desde quando ela mede; toque em Usar."},
+    {novo:"Limpar a placa a cada mesa (10 min) entra no tempo e na mão de obra de todos os produtos, e saiu da manutenção.",
+     uso:"Config › Custos de produção › Limpar a placa a cada mesa (min). 0 desliga."},
+    {novo:"Lubrificar os eixos e limpar o bico agora são toda semana (a manutenção aceita dias ou horas impressas).",
+     uso:"Config › Manutenção: toque em ✓ Fiz quando fizer; vencida, aparece no quadro Hoje."}]},
   {v:"1.49.0",data:"2026-12-06",titulo:"Plano de impressão por produto",itens:[
     {novo:"A Fila ganhou o 🧩 Plano de impressão: diz o que pôr na mesa, na ordem do primeiro pedido. Se outro pedido tem o mesmo produto, ele vai junto na mesma mesa (ex.: 2 renas, 1 da Ana e 1 do João), sem deixar o primeiro pedido passar da data de entrega. Se atrasaria, junta só o que cabe no prazo. Sobrando lugar na mesa, sugere completar com peças para o estoque.",
      uso:"Produção: imprima a mesa 1 do plano e toque em ✓ Imprimi. As peças ficam marcadas nos pedidos (o completo vai para Pronto) e as a mais entram nas peças prontas. Errou? “desfazer” no cartão do pedido."}]},

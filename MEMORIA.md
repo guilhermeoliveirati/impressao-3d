@@ -69,7 +69,8 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
   "retiradas": [ { "id", "data", "caixa": "guardar" | "reinvestir" | "socio:Nome", "valor", "obs" } ],   // saídas das caixinhas (1.16.0)
   "falhas": [ { "id" /* fl… */, "data", "orcId", "motivo", "pct" /* parou em % */, "mat": [{f,g}], "h" /* horas perdidas */, "obs" } ],   // ⚠️ Falhou na Fila (1.48.0); cada uma lança perdas em estoque com "falhaId"
   // config (1.48.0): "pixChave", "pixNome", "pixCidade" (Pix só no dados.json, nunca no código); "canais": [{ "nome", "pct", "fixo" }];
-  //   "manut": [{ "id", "nome", "cadaH", "feitoH" /* horas impressas quando fez; null = começa agora */ }]
+  //   "manut": [{ "id", "nome", "cadaH", "feitoH" /* horas impressas quando fez; null = começa agora */ | "cadaD" /* dias (1.50.0) */, "feitoEm" }], "manutV": 2
+  //   1.50.0: "limparMesaMin" (limpar a placa a cada mesa, padrão 10; soma na mão de obra e no tempo de cada impressão), "tomadaKwh", "tomadaDesde" (⚡ consumo pela tomada)
   "backups": [ { "id" /* arquivo no Drive */, "data" } ], "ultimoBackup": "AAAA-MM-DD",   // cópia semanal (1.16.0); config.backupPasta se precisou criar pasta  // arredondar: nao | 1 | 90 | 5
   "impressoras": [ { "id", "nome", "preparoMin" /* aquecer e calibrar, 1x por impressão */, "potenciaW", "valor", "vidaUtilH", "manutHora" } ],
   "filamentos":  [ { "id", "nome" /* cor */, "marca", "material", "precoKg", "cor" /* #hex; sem = pelo nome (1.25.0) */ } ],   // cada marca + cor é um filamento
@@ -244,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-06, versão 1.49.0)
+## Estado atual (2026-12-06, versão 1.50.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -359,6 +360,10 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   sobra de lugar sugere peças para o estoque (opcional, fora do tempo da fila; ✓ Imprimi cria pedido 📦 `estocado` "sobra da mesa"). ✓ Imprimi grava `item.feito`;
   `faltaItem` (qtd − prontas reservadas − feito) entra em `usoProntas`, `hPedido`, material e cartão ("🧩 Já impresso… desfazer"); pedido completo vai para `pronto`. Editar o pedido mantém o `feito` do mesmo produto.
   Lotes do Estoque da empresa ficam fora do plano. A Agenda continua por pedido (não segue o plano).
+- 1.50.0 (pedido do dono): catálogo em imagens 1080×1920 com 12 produtos (3×4), só com foto, selo "N+ por R$" sobre a foto (`imagemCatalogo(P,tit,sub,pg,tot)`, várias páginas enviadas juntas);
+  ⚡ consumo pela tomada em Config (`calcTomada`, `horasImpressas(desde)`, "Usar X W" grava `impressoras[0].potenciaW`); `config.limparMesaMin` (10 min) em `custoProduto` (`maoMin` + limpeza, também `hMao`) — subiu os preços sugeridos (+R$ 4,17 de custo por mesa com R$ 25/h);
+  manutenção por dias (`cadaD`/`feitoEm`, `diasEntre`, `txtCada`); migração `manutV`: sai "Limpar a placa", lubrificar e bico a cada 7 dias.
+- 2026-12-06: no dados.json, Bambu Lab A1 com `potenciaW` 140 (35,10 kWh da tomada desde nov ÷ 251 h impressas registradas; antes 95 W), `tomadaKwh`/`tomadaDesde`; cópia em `backup/`.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -445,3 +450,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.47.1 | 2026-12-06 | Filtros do catálogo contam com a busca e mostram “limpar busca” |
 | 1.48.0 | 2026-12-06 | Lucro por hora de impressora, registrar falha, preço por canal, Pix com QR, enviar catálogo em imagem, ficha do cliente, juntar por cor na fila, manutenção por horas, previsão de filamento, desfazer ao apagar, fotos mais leves e tema escuro |
 | 1.49.0 | 2026-12-06 | Plano de impressão na Fila: imprime por produto na ordem do 1º pedido, junta o mesmo produto de outros pedidos sem atrasar a entrega, sugere completar a mesa para o estoque; ✓ Imprimi marca as peças nos pedidos |
+| 1.50.0 | 2026-12-06 | Catálogo em imagens de status (12 produtos, só com foto); consumo real pela tomada inteligente; limpar a placa a cada mesa no custo e no tempo; manutenção por dias (lubrificar e bico toda semana) |
