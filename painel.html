@@ -864,7 +864,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.50.1";
+const VERSAO="1.50.2";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1888,10 +1888,12 @@ function escadaHtml(x){const p=x.produtoId&&D.produtos.find(y=>y.id===x.produtoI
   const N=Math.max(1,Math.round(+p.unidades||1));if(N<2)return"";
   const q=Math.max(1,Math.round(+x.qtd||1)),Q=N<=6?[...Array(N).keys()].map(i=>i+1):[1,2,Math.ceil(N/2),N],pr=Q.map(k=>[k,precoQtd(p,k)]);
   if(pr.every(y=>y[1]===pr[0][1]))return"";const sel=Q.filter(k=>k<=Math.min(q,N)).at(-1);
-  return`<span class="muted">Preço por quantidade:</span>`+pr.map(([k,v])=>`<button type="button" class="eg${k===sel?" on":""}" data-eq="${k}">${k}${k===N?"+":""} un · ${brl(v)}</button>`).join("")+
-    (q<N&&precoQtd(p,N)<precoQtd(p,q)?`<span class="dica">💡 Levando ${N}, cada sai ${brl(precoQtd(p,N))} (total ${brl(precoQtd(p,N)*N)}) e imprime numa mesa só. <button type="button" class="eg" data-eq="${N}">Mudar para ${N}</button></span>`:"")}
-$("#oItens").addEventListener("click",e=>{const b=e.target.closest("[data-eq]");if(!b)return;const q=b.closest(".item")?.querySelector('[data-k="qtd"]');if(!q)return;
-  q.value=b.dataset.eq;q.dispatchEvent(new Event("input",{bubbles:true}));q.dispatchEvent(new Event("change",{bubbles:true}))});
+  return`<span class="muted">Preço por quantidade:</span>`+pr.map(([k,v])=>`<button type="button" class="eg${k===sel?" on":""}" data-eq="${k}" data-ep="${v}">${k}${k===N?"+":""} un · ${brl(v)}</button>`).join("")+
+    (q<N&&precoQtd(p,N)<precoQtd(p,q)?`<span class="dica">💡 Levando ${N}, cada sai ${brl(precoQtd(p,N))} (total ${brl(precoQtd(p,N)*N)}) e imprime numa mesa só. <button type="button" class="eg" data-eq="${N}" data-ep="${precoQtd(p,N)}">Mudar para ${N}</button></span>`:"")}
+$("#oItens").addEventListener("click",e=>{const b=e.target.closest("[data-eq]");if(!b)return;const row=b.closest(".item"),q=row?.querySelector('[data-k="qtd"]');if(!q)return;
+  q.value=b.dataset.eq;q.dispatchEvent(new Event("input",{bubbles:true}));q.dispatchEvent(new Event("change",{bubbles:true}));
+  // 1.50.2: tocar num preço da escada também usa esse preço (antes, um preço antigo ou digitado ficava e o item podia dar prejuízo)
+  const pr=row.querySelector('[data-k="preco"]');if(pr&&b.dataset.ep){pr.value=b.dataset.ep;pr.dispatchEvent(new Event("input",{bubbles:true}));pr.dispatchEvent(new Event("change",{bubbles:true}))}});
 function calcOrc(){
   const sub=r2(soma(edO.itens,x=>x.qtd*x.preco)), custo=r2(soma(edO.itens,x=>x.qtd*x.custo)), frete=+fO.frete.value||0;
   if(!valorManual)fO.valor.value=r2(sub+frete);
@@ -3482,6 +3484,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.50.2",data:"2026-12-07",titulo:"Escada de preço troca o preço do item",itens:[
+    {novo:"No orçamento, tocar num preço da escada (1 un · R$ 28,90…) agora troca também o preço do item. Antes só mudava a quantidade, e um preço antigo (como os R$ 6,00 do Pikachu, de quando ele tinha preço fixo) continuava ali dando prejuízo.",
+     uso:"Orçamentos › ✏️ Editar: no item com ⚠️ abaixo do preço sugerido, toque no preço da escada com a quantidade certa."}]},
   {v:"1.50.1",data:"2026-12-06",titulo:"Selo de preço do catálogo mais claro",itens:[
     {novo:"No catálogo, o selo verde agora diz “3 por R$ 36,90 cada” e mostra o total mais fraco embaixo (total R$ 110,70). Antes dizia “3+ por R$ 36,90” e parecia o preço das 3 juntas.",
      uso:"Produtos › 🖼️ Enviar catálogo, como antes."}]},

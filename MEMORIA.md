@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-06, versão 1.50.1)
+## Estado atual (2026-12-07, versão 1.50.2)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -365,6 +365,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   manutenção por dias (`cadaD`/`feitoEm`, `diasEntre`, `txtCada`); migração `manutV`: sai "Limpar a placa", lubrificar e bico a cada 7 dias.
 - 2026-12-06: no dados.json, Bambu Lab A1 com `potenciaW` 140 (35,10 kWh da tomada desde nov ÷ 251 h impressas registradas; antes 95 W), `tomadaKwh`/`tomadaDesde`; cópia em `backup/`.
 - 1.50.1: selo do catálogo “N por R$ X cada” + “total R$ Y” mais fraco (o dono leu “3+ por R$ 36,90” como o preço das 3).
+- 1.50.2: chip da escada (`data-ep`) também troca o preço do item (o orçamento o256 tinha o Pikachu a R$ 6, preço fixo antigo, que `precoAuto` tratava como digitado).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -453,3 +454,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.49.0 | 2026-12-06 | Plano de impressão na Fila: imprime por produto na ordem do 1º pedido, junta o mesmo produto de outros pedidos sem atrasar a entrega, sugere completar a mesa para o estoque; ✓ Imprimi marca as peças nos pedidos |
 | 1.50.0 | 2026-12-06 | Catálogo em imagens de status (12 produtos, só com foto); consumo real pela tomada inteligente; limpar a placa a cada mesa no custo e no tempo; manutenção por dias (lubrificar e bico toda semana) |
 | 1.50.1 | 2026-12-06 | Catálogo: selo “3 por R$ 36,90 cada” com o total mais fraco embaixo |
+| 1.50.2 | 2026-12-07 | Orçamento: tocar num preço da escada também troca o preço do item |
