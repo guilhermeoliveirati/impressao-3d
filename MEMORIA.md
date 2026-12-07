@@ -82,7 +82,7 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
                     "status": "aberto" | "producao" | "aprovado" /* vendido */ | "estocado" /* 📦 guardado nas peças prontas, estocadoEm (1.34.0) */ | "recusado", "vendaId": null, "clienteId",
                     "etapa": "fila" | "imprimindo" | "pronto" /* só em producao */, "aprovadoEm": "AAAA-MM-DD",
                     "ordem" /* posição na fila */, "prazo": "AAAA-MM-DD" /* entregar até */, "sinal" /* R$ já recebido */, "inicio" /* ISO: ▶ Começar (1.47.0) */ } ],
-                    // item de pedido guardado no estoque (1.37.0): "real": { qtd /* peças boas */, prepMin, modeloMin /* mesa */, maoMin, mat: [{f,g /* total */}], ins: [{i,q}], custoUn, partes }   // item pode ter "detalhe" (peça sob medida)
+                    // item de pedido guardado no estoque (1.37.0): "real": { qtd /* peças boas */, prepMin, modeloMin /* mesa */, maoMin, mat: [{f,g /* total */}], ins: [{i,q}], custoUn, partes }   // item pode ter "detalhe" (peça sob medida) e "feito" (peças já impressas pelo 🧩 Plano de impressão, 1.49.0)
   "produtos": [ { "id", "nome", "categoria", "impressoraId", "horas", "minutos", "unidades", "maoMin", "extras",
                   "falhaPct": null, "margemPct": null, "precoVenda": null,   // null = usa o padrão de Config / o preço sugerido
                   "porPeca": true,   // desde 1.7.0: horas/minutos e filamentos.g são de 1 peça (sem: da impressão inteira)
@@ -244,7 +244,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-06, versão 1.48.0)
+## Estado atual (2026-12-06, versão 1.49.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -354,6 +354,11 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   🔧 Manutenção por horas impressas (`config.manut`, `horasImpressas`, `manutStatus`, `manutFiz`; vencida aparece no Hoje); previsão de filamento (`prevFil`, consumo dos últimos 30 dias; lista de compras ≤ 14 dias, Hoje ≤ 7);
   ↶ Desfazer ao apagar (`apagar` sem confirmação, `toastDesfazer` 10 s com a cópia do D); fotos mais leves (`reduzirFoto` 480 px q 0,7 e botão em Config que reduz as já gravadas; as fotos continuam no dados.json porque o modo pasta não cria outros arquivos com segurança); tema escuro por aparelho (`p3d.tema`, filtro invert).
 - Para o dono: preencher chave, nome e cidade do Pix em Config; conferir as tarefas e horas da manutenção.
+- 1.49.0: 🧩 Plano de impressão na Fila (`planoImpressao`, `renderPlano`, `imprimiPlano`, `zeraFeito`; regra do dono): imprime por produto, puxado pelo 1º pedido de cliente com o que imprimir;
+  o mesmo produto de pedidos seguintes vai de carona na mesa (até as peças por mesa) enquanto o 1º não passa do `prazo` (23:59; se já não dá, só o dele);
+  sobra de lugar sugere peças para o estoque (opcional, fora do tempo da fila; ✓ Imprimi cria pedido 📦 `estocado` "sobra da mesa"). ✓ Imprimi grava `item.feito`;
+  `faltaItem` (qtd − prontas reservadas − feito) entra em `usoProntas`, `hPedido`, material e cartão ("🧩 Já impresso… desfazer"); pedido completo vai para `pronto`. Editar o pedido mantém o `feito` do mesmo produto.
+  Lotes do Estoque da empresa ficam fora do plano. A Agenda continua por pedido (não segue o plano).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -439,3 +444,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.47.0 | 2026-12-06 | Geral com quadro Hoje (ações do dia); agenda da impressora na Fila (quando cada pedido fica pronto, prazo); escada de preço e barra de total/custo/lucro no orçamento; filtros rápidos no catálogo |
 | 1.47.1 | 2026-12-06 | Filtros do catálogo contam com a busca e mostram “limpar busca” |
 | 1.48.0 | 2026-12-06 | Lucro por hora de impressora, registrar falha, preço por canal, Pix com QR, enviar catálogo em imagem, ficha do cliente, juntar por cor na fila, manutenção por horas, previsão de filamento, desfazer ao apagar, fotos mais leves e tema escuro |
+| 1.49.0 | 2026-12-06 | Plano de impressão na Fila: imprime por produto na ordem do 1º pedido, junta o mesmo produto de outros pedidos sem atrasar a entrega, sugere completar a mesa para o estoque; ✓ Imprimi marca as peças nos pedidos |
