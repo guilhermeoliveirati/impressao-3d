@@ -389,6 +389,8 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
       <label>Data<input name="data" type="date" required></label>
       <label id="oValLbl">Validade (dias)<input name="validade" type="number" min="1" step="1" value="7"></label>
       <label id="oPrazoLbl">Entregar até <span class="muted">(opcional)</span><input name="prazo" type="date"></label>
+      <input type="hidden" name="vendedor" value="">
+      <div class="chips" id="oVend" style="grid-column:1/-1"></div>
       <div style="grid-column:1/-1">
         <div id="oItens"></div>
         <div class="row" style="margin-top:8px;justify-content:space-between">
@@ -910,7 +912,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.52.0";
+const VERSAO="1.53.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1693,9 +1695,10 @@ $("#vChips").addEventListener("click",e=>{const n=e.target.dataset?.m;if(!n)retu
 $("#vChips").addEventListener("change",e=>{if(e.target.id==="vParc"){fV.metodo.value=e.target.value;calcVenda()}});
 /* 1.52.0: quem vendeu (config.vendedores); o último escolhido fica lembrado neste aparelho */
 const vendedores=()=>String(D.config.vendedores||"").split(",").map(x=>x.trim()).filter(Boolean);
-function chipsVendedor(){const m=fV.vendedor.value,L=vendedores();if(m&&!L.includes(m))L.push(m);
-  $("#vVend").innerHTML=L.length?'<span class="rot">Quem vendeu</span>'+L.map(n=>`<button type="button" class="chip${m===n?" on":""}" data-vd="${esc(n)}">${esc(n)}</button>`).join(""):""}
+function chipsVendedor(f=fV,box="#vVend"){const m=f.vendedor.value,L=vendedores();if(m&&!L.includes(m))L.push(m);
+  $(box).innerHTML=L.length?'<span class="rot">Quem vendeu</span>'+L.map(n=>`<button type="button" class="chip${m===n?" on":""}" data-vd="${esc(n)}">${esc(n)}</button>`).join(""):""}
 $("#vVend").addEventListener("click",e=>{const n=e.target.dataset?.vd;if(n==null)return;fV.vendedor.value=fV.vendedor.value===n?"":n;chipsVendedor()});
+const vendLembrado=()=>vendedores().includes(LS.get("vendedor"))?LS.get("vendedor"):"";
 let cobradoManual=false, orcEmVenda=null;
 function calcVenda(){
   chipsPagamento();chipsVendedor();
@@ -1721,7 +1724,7 @@ fV.addEventListener("input",e=>{
 });
 fV.cobrado.addEventListener("input",()=>calcVenda());
 $("#vInfoLinha").onclick=()=>{const box=$("#vInfo");box.hidden=!box.hidden;$("#vInfoBtn").setAttribute("aria-expanded",!box.hidden)};
-function limparVenda(){fV.reset();fV.id.value="";fV.data.value=hoje();fV.metodo.value="Pix";fV.vendedor.value=vendedores().includes(LS.get("vendedor"))?LS.get("vendedor"):"";cobradoManual=false;edV.set([]);
+function limparVenda(){fV.reset();fV.id.value="";fV.data.value=hoje();fV.metodo.value="Pix";fV.vendedor.value=vendLembrado();cobradoManual=false;edV.set([]);
   orcEmVenda=null;$("#vOrc").hidden=true;$("#vTitulo").textContent="Nova venda";travarVenda(false);calcVenda()}
 // itens da venda vinda do orçamento ficam travados: o orçamento já tem produto, quantidade, valor e o filamento do produto
 const travarVenda=b=>{edV.travar(b);$("#vAddItem").hidden=!!b};
@@ -1894,7 +1897,9 @@ $("#oNovoProd").onclick=()=>irCadastrar("produto",-1);
 $("#oNovoCli").onclick=()=>irCadastrar("cliente");
 fO.cliente.addEventListener("change",e=>{if(e.target.value==="__novo"){e.target.value="";irCadastrar("cliente")}ajustaOrcEst()});
 // 1.36.2: pedido para o 📦 Estoque da empresa não tem validade nem data de entrega
-const ajustaOrcEst=()=>{const est=fO.cliente.value===CLI_EST;$("#oValLbl").hidden=est;$("#oPrazoLbl").hidden=est;if(est)fO.prazo.value=""};
+const ajustaOrcEst=()=>{const est=fO.cliente.value===CLI_EST;$("#oValLbl").hidden=est;$("#oPrazoLbl").hidden=est;if(est)fO.prazo.value="";
+  $("#oVend").hidden=est;chipsVendedor(fO,"#oVend")}; // 1.53.0: quem vendeu já no orçamento
+$("#oVend").addEventListener("click",e=>{const n=e.target.dataset?.vd;if(n==null)return;fO.vendedor.value=fO.vendedor.value===n?"":n;chipsVendedor(fO,"#oVend")});
 // Cliente do orçamento: escolhido numa lista do cadastro; "＋ Cadastrar cliente novo…" leva à aba Clientes.
 function opcoesCli(comEst=false){const sel=fO.cliente,v=sel.value; // 1.44.0: produção para estoque vai pela Fila (▶ Pôr na fila), não pelo orçamento
   sel.innerHTML='<option value="">— escolha o cliente —</option>'+(comEst||v===CLI_EST?'<option value="estoque">📦 Estoque da empresa (peças para deixar prontas)</option>':"")+D.clientes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"))
@@ -1975,11 +1980,12 @@ function calcOrc(){
   return{custo};
 }
 fO.addEventListener("input",e=>{if(e.target.name==="valor")valorManual=true;if(e.target.name==="valor"||e.target.name==="frete")calcOrc()});
-function limparOrc(){voltaProd=false;fO.reset();fO.id.value="";fO.data.value=hoje();valorManual=false;edO.set([]);$("#oTitulo").textContent="📝 Novo orçamento";ajustaOrcEst();calcOrc()}
+function limparOrc(){voltaProd=false;fO.reset();fO.id.value="";fO.data.value=hoje();fO.vendedor.value=vendLembrado();valorManual=false;edO.set([]);$("#oTitulo").textContent="📝 Novo orçamento";ajustaOrcEst();calcOrc()}
 $("#oCancelar").onclick=limparOrc;
 fO.onsubmit=e=>{e.preventDefault();
   const cli=fO.cliente.value===CLI_EST?{id:CLI_EST,nome:NOME_EST}:D.clientes.find(c=>c.id===fO.cliente.value);
   if(!cli)return avisar("Escolha o cliente. Se ele ainda não está cadastrado, toque em ＋ Novo.");
+  if(cli.id!==CLI_EST&&vendedores().length&&!fO.vendedor.value)return avisar("Escolha quem vendeu (botões “Quem vendeu”, abaixo da data).");
   const L=edO.validos();if(!L.length)return avisar("Escolha pelo menos um produto. Se ele ainda não existe, toque em ＋ Cadastrar produto novo.");
   edO.set(L);const {custo}=calcOrc();
   const ant=D.orcamentos.find(x=>x.id===fO.id.value);
@@ -1988,6 +1994,7 @@ fO.onsubmit=e=>{e.preventDefault();
   const o={...(ant||{}),id:fO.id.value||novoId("o"),data:fO.data.value,prazo:fO.prazo.value,cliente:cli.nome,clienteId:cli.id,validade:Math.max(1,Math.round(+fO.validade.value||7)),
     itens:L.map((x,i)=>({...(ant?.itens?.[i]?.feito>0&&ant.itens[i].produtoId===(x.produtoId||null)?{feito:Math.min(+ant.itens[i].feito,+x.qtd||1)}:{}),produtoId:x.produtoId||null,nome:x.nome.trim(),qtd:+x.qtd||1,preco:r2(x.preco),custo:r2(x.custo),...(matDoItem(x).length?{mat:matDoItem(x)}:{}),...(insGravar(x).length?{ins:insGravar(x)}:{}),...(x.insumoId?{insumoId:x.insumoId}:{}),...(x.detalhe?{detalhe:x.detalhe}:{})})),
     frete:r2(fO.frete.value),valor:r2(fO.valor.value),custo,obs:fO.obs.value.trim(),status:ant?.status||"aberto",vendaId:ant?.vendaId||null};
+  if(cli.id!==CLI_EST&&fO.vendedor.value){o.vendedor=fO.vendedor.value;LS.set("vendedor",o.vendedor)}else delete o.vendedor;
   const i=D.orcamentos.findIndex(x=>x.id===o.id);i>=0?D.orcamentos[i]=o:D.orcamentos.push(o);
   filtroOrc=o.status;salvar();limparOrc();
   if(vp){abrirMes("producao");status(`pedido de ${o.cliente} atualizado`);return}
@@ -2005,7 +2012,7 @@ function renderOrcamentos(){
   $("#oLista").innerHTML=L.length?L.map(o=>{const venceu=o.status==="aberto"&&venceEm(o)<hoje(),l=o.valor-(o.custo||0),temVenda=D.vendas.some(v=>v.id===o.vendaId);
     return`<div class="pcard">
     <div class="l1"><b>${esc(o.cliente)}</b><span class="tag ${ST_ORC[o.status][1]}">${ST_ORC[o.status][0]}</span></div>
-    <div class="l3">${fmtData(o.data)} · ${venceu?`<span class="taxa">venceu em ${fmtData(venceEm(o))}</span>`:`válido até ${fmtData(venceEm(o))}`}</div>
+    <div class="l3">${o.vendedor?`🧑‍💼 ${esc(o.vendedor)} · `:""}${fmtData(o.data)} · ${venceu?`<span class="taxa">venceu em ${fmtData(venceEm(o))}</span>`:`válido até ${fmtData(venceEm(o))}`}</div>
     <div class="l3">${esc(descItens(o))}${o.frete?` · frete ${brl(o.frete)}`:""}</div>
     <div class="nums"><div><small>Valor</small><b>${brl(o.valor)}</b></div><div><small>Custo</small><b>${brl(o.custo)}</b></div><div><small>Lucro</small><b class="${l>=0?"lucro":"taxa"}">${brl(l)}</b></div></div>
     ${o.obs?`<div class="l3">${esc(o.obs)}</div>`:""}
@@ -2018,7 +2025,7 @@ function renderOrcamentos(){
 }
 $("#oFiltro").addEventListener("click",e=>{const f=e.target.dataset?.f;if(f){filtroOrc=f;renderOrcamentos()}});
 window.editarOrc=id=>{const o=D.orcamentos.find(x=>x.id===id);
-  opcoesCli(ehEstoqueOrc(o));fO.id.value=o.id;fO.cliente.value=ehEstoqueOrc(o)?CLI_EST:(D.clientes.find(c=>c.id===o.clienteId)||clientePorNome(o.cliente))?.id||"";fO.data.value=o.data;fO.validade.value=o.validade||7;fO.frete.value=o.frete||0;fO.prazo.value=o.prazo||"";fO.valor.value=o.valor;fO.obs.value=o.obs||"";
+  opcoesCli(ehEstoqueOrc(o));fO.id.value=o.id;fO.cliente.value=ehEstoqueOrc(o)?CLI_EST:(D.clientes.find(c=>c.id===o.clienteId)||clientePorNome(o.cliente))?.id||"";fO.data.value=o.data;fO.validade.value=o.validade||7;fO.frete.value=o.frete||0;fO.prazo.value=o.prazo||"";fO.valor.value=o.valor;fO.obs.value=o.obs||"";fO.vendedor.value=o.vendedor||"";
   edO.set(o.itens);valorManual=true;ajustaOrcEst();$("#oTitulo").textContent="✏️ Editando orçamento de "+o.cliente;calcOrc();scrollTo({top:0,behavior:"smooth"})};
 window.recusarOrc=id=>{D.orcamentos.find(x=>x.id===id).status="recusado";salvar();renderOrcamentos()};
 window.reabrirOrc=id=>{D.orcamentos.find(x=>x.id===id).status="aberto";filtroOrc="aberto";salvar();renderOrcamentos()};
@@ -2032,7 +2039,7 @@ window.concluirProd=async id=>{const o=D.orcamentos.find(x=>x.id===id);
   if(o.etapa!=="pronto"){o.etapa="pronto";salvar()}
   document.querySelector("#nav [data-s=vendas]").click();
   limparVenda();orcEmVenda=o.id;
-  fV.cliente.value=o.cliente;fV.frete.value=o.frete||0;edV.set(o.itens);travarVenda(true);fV.cobrado.value=o.valor;cobradoManual=true;
+  fV.cliente.value=o.cliente;fV.frete.value=o.frete||0;if(o.vendedor)fV.vendedor.value=o.vendedor;edV.set(o.itens);travarVenda(true);fV.cobrado.value=o.valor;cobradoManual=true;
   $("#vTitulo").textContent="Venda do orçamento de "+o.cliente;
   $("#vOrc").hidden=false;
   $("#vOrc").innerHTML=`🏭 Produção concluída: pedido de <b>${esc(o.cliente)}</b> (orçamento de ${fmtData(o.data)}). Confira a data e a forma de pagamento e toque em <b>Salvar venda</b>. Os gastos de produção entram em Despesas.`+
@@ -3577,6 +3584,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.53.0",data:"2026-12-07",titulo:"Quem vendeu já no orçamento",itens:[
+    {novo:"O orçamento agora pede quem vendeu, logo abaixo da data. Quando o pedido é concluído na Produção, a venda já vem com esse vendedor marcado.",
+     uso:"Orçamentos: toque no nome em “Quem vendeu” antes de salvar. O nome aparece no cartão do orçamento. Lotes para o 📦 Estoque da empresa não pedem vendedor."}]},
   {v:"1.52.0",data:"2026-12-07",titulo:"Quem vendeu",itens:[
     {novo:"Cada venda agora diz quem vendeu: Flavia, Caique ou Guilherme. O nome aparece na lista de vendas, e o total de cada um aparece embaixo do mês e no Resumo (Vendas por vendedor).",
      uso:"Vendas: antes de salvar, toque no nome em “Quem vendeu” (perto do pagamento). O último escolhido já vem marcado neste aparelho. Para mudar os nomes: Config › Divisão do dinheiro › Vendedores."}]},

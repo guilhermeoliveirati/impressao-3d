@@ -82,7 +82,7 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
   "orcamentos": [ { "id", "data", "cliente", "validade" /* dias */, "itens": [ …iguais aos da venda… ], "frete", "valor", "custo", "obs",
                     "status": "aberto" | "producao" | "aprovado" /* vendido */ | "estocado" /* 📦 guardado nas peças prontas, estocadoEm (1.34.0) */ | "recusado", "vendaId": null, "clienteId",
                     "etapa": "fila" | "imprimindo" | "pronto" /* só em producao */, "aprovadoEm": "AAAA-MM-DD",
-                    "ordem" /* posição na fila */, "prazo": "AAAA-MM-DD" /* entregar até */, "sinal" /* R$ já recebido */, "inicio" /* ISO: ▶ Começar (1.47.0) */ } ],
+                    "vendedor" /* 1.53.0 */, "ordem" /* posição na fila */, "prazo": "AAAA-MM-DD" /* entregar até */, "sinal" /* R$ já recebido */, "inicio" /* ISO: ▶ Começar (1.47.0) */ } ],
                     // item de pedido guardado no estoque (1.37.0): "real": { qtd /* peças boas */, prepMin, modeloMin /* mesa */, maoMin, mat: [{f,g /* total */}], ins: [{i,q}], custoUn, partes }   // item pode ter "detalhe" (peça sob medida) e "feito" (peças já impressas pelo 🧩 Plano de impressão, 1.49.0)
   "produtos": [ { "id", "nome", "categoria", "impressoraId", "horas", "minutos", "unidades", "maoMin", "extras",
                   "falhaPct": null, "margemPct": null, "precoVenda": null,   // null = usa o padrão de Config / o preço sugerido
@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-07, versão 1.52.0)
+## Estado atual (2026-12-07, versão 1.53.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -374,6 +374,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.52.0 (pedido do dono): vendedor na venda (`venda.vendedor`; lista `config.vendedores` em texto com vírgulas, padrão "Flavia, Caique, Guilherme", Config › Divisão do dinheiro).
   Botões "Quem vendeu" (`#vVend`, `chipsVendedor`), obrigatório quando há lista; o último fica lembrado no aparelho (`p3d.vendedor`). Lista de vendas mostra o nome e totais por vendedor (`porVendedor`);
   Resumo › Mês ganhou "🧑‍💼 Vendas por vendedor" (`#tVend`); Excel do mês com a coluna Vendedor. Vendas antigas ficam "Sem vendedor".
+- 1.53.0: vendedor já no orçamento (`orcamentos[].vendedor`, botões `#oVend` com `chipsVendedor(fO,"#oVend")`, obrigatório menos no 📦 Estoque da empresa); `concluirProd` leva para a venda; cartão do orçamento mostra 🧑‍💼.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -466,3 +467,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.50.3 | 2026-12-07 | Correção: lucro de 1 peça sozinha (cartão e tabela por quantidade) com o preço daquela quantidade, não o da mesa cheia |
 | 1.51.0 | 2026-12-07 | Resumo em abas (Mês, Dinheiro do Gui, Caixinhas, Ano): frase do mês, 4 números, cascata com barras e detalhes fechados; Gui com um número por assunto e listas fechadas |
 | 1.52.0 | 2026-12-07 | Vendedor na venda (Flavia, Caique, Guilherme; lista em Config): botões “Quem vendeu”, nome na lista, totais por vendedor no mês e no Resumo, coluna no Excel |
+| 1.53.0 | 2026-12-07 | Vendedor já no orçamento (obrigatório, menos para o Estoque da empresa); a venda vinda da Produção traz o vendedor |
