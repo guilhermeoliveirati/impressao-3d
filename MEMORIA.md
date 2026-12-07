@@ -367,6 +367,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.50.1: selo do catálogo “N por R$ X cada” + “total R$ Y” mais fraco (o dono leu “3+ por R$ 36,90” como o preço das 3).
 - 1.50.2: chip da escada (`data-ep`) também troca o preço do item (o orçamento o256 tinha o Pikachu a R$ 6, preço fixo antigo, que `precoAuto` tratava como digitado).
 - 1.50.3: “🔹 Só 1 peça” no cartão e a tabela por quantidade usam `precoQtd(p,q)` (antes o preço da mesa: Pikachu aparecia com −R$ 6,11).
+- 2026-12-07: no dados.json, Manutag e Porta retrato bola de natal sem preço fixo (eram R$ 5,00 e ficaram abaixo do custo com a limpeza da placa): passam ao sugerido R$ 10,90; cópia em `backup/`.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
