@@ -864,7 +864,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.50.2";
+const VERSAO="1.50.3";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1412,8 +1412,8 @@ function calcProduto(){
       <span class="muted">(${esc(prodUm.arq||"arquivo")})</span>${un>1?"":` <span class="taxa">· só vale com mais de 1 peça por impressão</span>`}</span>
       <button type="button" class="btn sm del" data-umrm title="Tirar o arquivo de 1 peça">✕</button></div>`:"";
   const tabQtd=temUm(p,c)?(()=>{const Q=un<=6?[...Array(un).keys()].map(i=>i+1):[1,2,Math.round(un/2),un-1,un];
-    return`<h3>📦 Custo de cada peça pela quantidade do pedido</h3><table class="mesa"><tr><th>Peças</th><th class="n">Tempo</th><th class="n">Custo de cada</th><th class="n">Lucro de cada</th></tr>`+
-      Q.map(q=>{const cq=custoQtd(p,q);return`<tr><td>${q}${q===un?" (mesa cheia)":""}</td><td class="n">${fmtHMS(cq.horasQ*60)}</td><td class="n"><b>${brl(cq.unit)}</b></td><td class="n ${preco-cq.unit>=0?"lucro":"taxa"}">${brl(preco-cq.unit)}</td></tr>`}).join("")+
+    return`<h3>📦 Custo de cada peça pela quantidade do pedido</h3><table class="mesa"><tr><th>Peças</th><th class="n">Tempo</th><th class="n">Custo de cada</th><th class="n">Preço de cada</th><th class="n">Lucro de cada</th></tr>`+
+      Q.map(q=>{const cq=custoQtd(p,q),pq=precoQtd(p,q);return`<tr><td>${q}${q===un?" (mesa cheia)":""}</td><td class="n">${fmtHMS(cq.horasQ*60)}</td><td class="n"><b>${brl(cq.unit)}</b></td><td class="n">${brl(pq)}</td><td class="n ${pq-cq.unit>=0?"lucro":"taxa"}">${brl(pq-cq.unit)}</td></tr>`}).join("")+
       `</table><p class="muted" style="margin-top:4px">Pedido com menos peças que a mesa: o orçamento usa esse custo (pelo arquivo de 1 peça). Mais que a mesa: mesas cheias + uma menor com o resto.</p>`})():"";
   $("#pRes").innerHTML=
     contaTempo(c)+(un>1?`<p class="muted" style="margin-top:0">A mesa rende <b>${un} peças</b>: veja os gastos da mesa inteira e de 1 peça.</p>`+tabMesa+tabQtd:
@@ -1527,7 +1527,7 @@ function renderProdutos(){
     <div class="l3">${fmtTempo(c.horas)} · ${num(c.gramas)} g${(p.insumos||[]).filter(x=>insumoDe(x.insumoId)).map(x=>` · ${num(x.qtd,0)} ${esc(insumoDe(x.insumoId).nome)}`).join("")}${c.un>1?` · ${c.un} por impressão`:""}</div>
     <div class="nums"><div><small>Custo${c.un>1?" cada (mesa cheia)":""}</small><b>${brl(c.unit)}</b></div><div><small>Preço${p.precoVenda==null?" sug.":""}</small><b>${brl(pr)}</b></div><div><small>Lucro</small><b class="${l>=0?"lucro":"taxa"}">${brl(l)}</b></div></div>
     ${c.un>1?`<div class="l3">🧊 Mesa com ${c.un}: custo <b>${brl(c.unit*c.un)}</b> · venda <b>${brl(pr*c.un)}</b> · lucro <b class="${l>=0?"lucro":"taxa"}">${brl(l*c.un)}</b> · ${num(c.gramas/c.un,1)} g por peça</div>`:""}
-    ${um?`<div class="l3">🔹 Só 1 peça: ${fmtTempo(um.horasQ)} · custo <b>${brl(um.unit)}</b> · lucro <b class="${pr-um.unit>=0?"lucro":"taxa"}">${brl(pr-um.unit)}</b></div>`:""}
+    ${um?(()=>{const p1=precoQtd(p,1);return`<div class="l3">🔹 Só 1 peça: ${fmtTempo(um.horasQ)} · custo <b>${brl(um.unit)}</b> · preço <b>${brl(p1)}</b> · lucro <b class="${p1-um.unit>=0?"lucro":"taxa"}">${brl(p1-um.unit)}</b></div>`})():""}
     ${detalhesProd(p)?`<div class="det">${esc(detalhesProd(p))}</div>`:""}
     <div class="l3">Margem ${pct(pr?l/pr:0)} do preço${lucroHora(p)!=null?` · ⏱️ <b>${brl(lucroHora(p))}</b> por hora de impressora`:""} · ${vend[p.id]?`${num(vend[p.id],0)} vendidos`:"nenhum vendido"}${p.obs?` · ${esc(p.obs)}`:""}</div>
     <div class="acts"><button class="btn sm sec2" onclick="enviarProd('${p.id}')" title="Mandar foto, detalhes e preço ao cliente">📤 Enviar</button><button class="btn sm sec2" onclick="editarProd('${p.id}')">Editar</button><button class="btn sm sec2" onclick="porNaFila('${p.id}')" title="Planejar: o lote entra na Fila de produção">▶ Pôr na fila</button><button class="btn sm sec2" onclick="registrarProducao('${p.id}')" title="Já imprimiu: registrar as peças no estoque">🏭 Produzi</button><button class="btn sm sec2" onclick="duplicarProd('${p.id}')">Duplicar</button><button class="btn sm del" onclick="apagar('produtos','${p.id}')">✕</button></div></div>`}).join("")
@@ -3484,6 +3484,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.50.3",data:"2026-12-07",titulo:"Lucro de 1 peça sozinha corrigido",itens:[
+    {novo:"Correção: no cartão do produto, a linha “🔹 Só 1 peça” e a tabela “Custo de cada peça pela quantidade” calculavam o lucro com o preço da mesa cheia e mostravam prejuízo (ex.: Pikachu −R$ 6,11). Agora usam o preço de cada quantidade (Pikachu sozinho: R$ 28,90, lucro R$ 14,89).",
+     uso:"Produtos: a linha mostra custo, preço e lucro de 1 peça sozinha; a tabela ganhou a coluna Preço de cada."}]},
   {v:"1.50.2",data:"2026-12-07",titulo:"Escada de preço troca o preço do item",itens:[
     {novo:"No orçamento, tocar num preço da escada (1 un · R$ 28,90…) agora troca também o preço do item. Antes só mudava a quantidade, e um preço antigo (como os R$ 6,00 do Pikachu, de quando ele tinha preço fixo) continuava ali dando prejuízo.",
      uso:"Orçamentos › ✏️ Editar: no item com ⚠️ abaixo do preço sugerido, toque no preço da escada com a quantidade certa."}]},
