@@ -114,6 +114,16 @@ table.resumo tr.sub td{color:var(--bad)}
 .gbar{height:6px;background:#eef2f7;border-radius:4px;margin:7px 0 5px;overflow:hidden}
 .gbar i{display:block;height:100%;background:var(--ok)}
 .gitem .orig{font-size:.78rem;color:var(--mut);margin-top:3px}
+.rFrase{border-radius:12px;padding:10px 12px;font-size:.95rem;line-height:1.45}.rFrase.neg{background:#fef2f2;color:#991b1b}.rFrase.pos{background:#f0fdf4;color:#166534}.rFrase.neu{background:#f8fafc;color:#334155}
+.rK{margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.casc details{border-top:1px solid var(--brd)}.casc details:first-child{border-top:0}
+.casc summary{list-style:none;cursor:pointer;padding:8px 0 6px}.casc summary::-webkit-details-marker{display:none}
+.casc .cl{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:.95rem}.casc .cl small{color:var(--acc);font-size:.75rem;margin-left:6px}
+.casc .cb{height:8px;border-radius:4px;background:#f1f5f9;overflow:hidden;margin-top:5px}.casc .cb i{display:block;height:100%;border-radius:4px}
+.casc .fim .cl{font-weight:700;font-size:1.02rem}.casc details[open] .cl small{display:none}
+.casc table.resumo{margin:0 0 8px}
+.rDet summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.rDet summary .muted{font-size:.85rem}
+.rLista{margin-top:8px}.rLista>summary{cursor:pointer;padding:8px 0;font-weight:600}
 .gentregar{background:#f5f3ff;border-radius:12px;padding:10px 12px;margin:4px 0 12px}
 table.resumo tr.det td{font-size:.8rem;color:var(--mut);padding-top:2px;padding-bottom:2px;white-space:normal}
 table.resumo tr.det td:first-child{padding-left:22px}
@@ -667,21 +677,58 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
 
 <!-- RESUMO -->
 <section class="sec" id="s-resumo">
-  <div class="card" style="max-width:560px">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <h2 style="margin:0">📈 Resumo do mês</h2>
-      <label>Mês<input type="month" id="rMes"></label>
+  <!-- 1.51.0: Resumo em abas (Mês, Dinheiro do Gui, Caixinhas, Ano), cada uma responde uma pergunta -->
+  <div class="card rTop" style="max-width:640px">
+    <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
+      <h2 style="margin:0">📈 Resumo</h2>
+      <label class="rMesL">Mês<input type="month" id="rMes"></label>
     </div>
-    <table id="tResumo" class="resumo"></table>
-    <p class="muted" id="rObs"></p>
+    <div class="chips" id="rTabs" style="margin-top:10px">
+      <button type="button" class="chip sm" data-rt="mes">📅 Mês</button>
+      <button type="button" class="chip sm" data-rt="gui">💰 Dinheiro do <span class="nmComp">Gui</span></button>
+      <button type="button" class="chip sm" data-rt="cx">🏦 Caixinhas</button>
+      <button type="button" class="chip sm" data-rt="ano">📊 Ano</button>
+    </div>
   </div>
-  <div class="card" style="max-width:560px">
-    <h2>💰 O que <span class="nmComp">Gui</span> pagou do próprio dinheiro</h2>
-    <p class="muted" style="margin-top:0">Tudo que ele pagou do bolso: filamentos e despesas marcadas com 💰. As vendas devolvem, do mais antigo para o mais novo, depois da energia.</p>
-    <div class="kpis3" id="guiKpis"></div>
-    <div class="gentregar" id="guiEntregar"></div>
-    <div id="guiLista"></div>
-    <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Pagou ao <span class="nmComp">Gui</span> com dinheiro de outra fonte?</summary>
+
+  <div data-rp="mes">
+    <div class="card" style="max-width:640px">
+      <div id="rFrase" class="rFrase"></div>
+      <div class="kpis rK" id="rKpis"></div>
+      <h3 style="margin:14px 0 4px">Como chegou na sobra</h3>
+      <div id="rCasc" class="casc"></div>
+      <p class="muted" id="rObs" style="font-size:.85rem"></p>
+      <table id="tResumo" class="resumo" hidden></table>
+    </div>
+    <div class="card" style="max-width:640px">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;align-items:center">
+        <h2 style="margin:0">🧾 Contas do mês</h2>
+        <span id="rContasSt"></span>
+      </div>
+      <p class="muted" style="margin-top:0;font-size:.85rem">Marque ✓ quando pagar. O que o <span class="nmComp">Gui</span> pagou do bolso fica na aba Dinheiro do <span class="nmComp">Gui</span>.</p>
+      <div class="scroll"><table id="tContas" class="contas"></table></div>
+    </div>
+    <details class="card rDet" style="max-width:640px">
+      <summary><b>💸 Para onde foi o dinheiro das vendas do mês</b><span class="muted" id="rDestSum"></span></summary>
+      <p class="muted" style="font-size:.85rem">Cada venda paga primeiro a impressão (energia e mão de obra para o <span class="nmComp">Gui</span>, desgaste para a 🔧 Manutenção).
+        O resto devolve o que o <span class="nmComp">Gui</span> pagou do bolso e, depois, vai para a empresa e os sócios (os % ficam em Config).</p>
+      <table id="tDest" class="resumo"></table>
+      <h3>Por venda</h3>
+      <div class="scroll"><table id="tDestV"></table></div>
+      <p class="muted" id="rDestObs"></p>
+    </details>
+  </div>
+
+  <div data-rp="gui" hidden>
+    <div class="card" style="max-width:640px">
+      <h2 style="margin-top:0">💰 Dinheiro do <span class="nmComp">Gui</span></h2>
+      <div class="kpis3" id="guiKpis"></div>
+      <div id="guiBarra"></div>
+      <div class="gentregar" id="guiEntregar"></div>
+      <details class="rLista" id="guiFaltaD"><summary id="guiFaltaS"></summary><div id="guiFalta"></div></details>
+      <details class="rLista" id="guiOkD"><summary id="guiOkS"></summary><div id="guiOk"></div></details>
+      <div id="guiLista" hidden></div>
+      <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Pagou ao <span class="nmComp">Gui</span> com dinheiro de outra fonte?</summary>
       <form class="f" id="fReemb" autocomplete="off" style="margin-top:8px">
         <label>Data<input name="data" type="date" required></label>
         <label>Valor (R$)<input name="valor" type="number" step="0.01" min="0" required></label>
@@ -691,47 +738,39 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
       </form>
       <div class="scroll"><table id="tReemb"></table></div>
     </details>
+    </div>
   </div>
-  <div class="card" style="max-width:560px">
-    <h2>💰 Para onde foi o dinheiro das vendas</h2>
-    <p class="muted" style="margin-top:0">Cada venda separa primeiro o custo de impressão: 1º energia e 2º mão de obra (para o <span class="nmComp">Gui</span>), 3º desgaste e manutenção (caixinha 🔧 Manutenção).
-      O valor líquido 4º devolve o que o Gui comprou do bolso (materiais e filamentos). O que sobra vai para a empresa (guardar e reinvestir) e para os sócios. Os % ficam em Config.</p>
-    <table id="tDest" class="resumo"></table>
-    <h3>Vendas do mês</h3>
-    <div class="scroll"><table id="tDestV"></table></div>
-    <p class="muted" id="rDestObs"></p>
-  </div>
-  <div class="card">
-    <h2>🏦 Caixinhas da empresa e sócios</h2>
-    <p class="muted" style="margin-top:0">Desde o começo: quanto as vendas separaram, quanto já saiu e quanto tem. Registre abaixo quando usar o dinheiro (ex.: bico novo com a 🔧 Manutenção, rolo novo com o Reinvestir) ou quando pagar a parte de um sócio.</p>
-    <div class="scroll"><table id="tCaixas"></table></div>
-    <div class="infobox" id="cxObs" hidden style="margin-top:8px"></div>
-    <h3>👥 Sócios</h3>
-    <div class="scroll"><table id="tSocios"></table></div>
-    <h3>Registrar saída de dinheiro</h3>
-    <form class="f" id="fRet" autocomplete="off">
+
+  <div data-rp="cx" hidden>
+    <div class="card" style="max-width:640px">
+      <h2 style="margin-top:0">🏦 Caixinhas da empresa</h2>
+      <p class="muted" style="margin-top:0;font-size:.85rem">Desde o começo: quanto as vendas separaram, quanto já saiu e quanto tem.</p>
+      <div class="scroll"><table id="tCaixas"></table></div>
+      <div class="infobox" id="cxObs" hidden style="margin-top:8px"></div>
+      <h3>👥 Sócios</h3>
+      <div class="scroll"><table id="tSocios"></table></div>
+      <details class="rLista" style="margin-top:12px"><summary><b>＋ Registrar saída de dinheiro</b> <span class="muted">(bico novo, rolo novo, pagamento a um sócio…)</span></summary>
+        <form class="f" id="fRet" autocomplete="off">
       <label>Data<input name="data" type="date" required></label>
       <label>De onde saiu<select name="caixa" id="retCaixa"></select></label>
       <label>Valor (R$)<input name="valor" type="number" step="0.01" min="0" required></label>
       <label>Para quê<input name="obs" placeholder="ex.: bico novo, pagamento do Luan"></label>
       <div class="row" style="grid-column:1/-1"><button class="btn" type="submit">Registrar saída</button></div>
     </form>
-    <div class="scroll"><table id="tRet"></table></div>
-  </div>
-  <div class="card" style="max-width:560px">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <h2 style="margin:0">🧾 Contas do mês</h2>
-      <span id="rContasSt"></span>
+      </details>
+      <details class="rLista"><summary><b>Saídas registradas</b> <span class="muted" id="tRetN"></span></summary><div class="scroll"><table id="tRet"></table></div></details>
     </div>
-    <p class="muted" style="margin-top:0">Despesas e parcelas do mês, e a energia gasta nas vendas. Marque ✓ quando pagar. O que o Gui pagou do próprio dinheiro fica no quadro dele, abaixo: as vendas pagam, sem caixinha.</p>
-    <div class="scroll"><table id="tContas" class="contas"></table></div>
   </div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <h2 style="margin:0">Resumo do ano</h2>
-      <label>Ano<select id="rAno"></select></label>
+
+  <div data-rp="ano" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">📊 Resumo do ano</h2>
+        <label>Ano<select id="rAno"></select></label>
+      </div>
+      <p class="muted" style="margin-top:0;font-size:.85rem">Toque num mês para ver o detalhe dele.</p>
+      <div class="scroll"><table id="tResumoAno"></table></div>
     </div>
-    <div class="scroll"><table id="tResumoAno"></table></div>
   </div>
 </section>
 
@@ -864,7 +903,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.50.3";
+const VERSAO="1.51.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -2752,11 +2791,11 @@ function resumoMes(M,mes){
 function detCustos(mes){
   const t={};D.vendas.filter(v=>v.data.startsWith(mes)).forEach(v=>{const pt=partesVenda(v);for(const k in pt)t[k]=(t[k]||0)+pt[k]});
   const cp=esc(comprador()), PARA={
-    fil:["🧵 Filamento",`volta para ${cp}: paga os filamentos que ele comprou (prioridade 2)`],
-    energia:["⚡ Energia",`${cp}, que paga a luz (prioridade 1)`],
-    mao:["✋ Mão de obra",`${cp} (prioridade 3)`],
-    maquina:["🖨️ Desgaste e manutenção","vai para a caixinha 🔧 Manutenção da impressora (separada do reinvestir)"],
-    falha:["⚠️ Perdas e falhas","filamento e energia gastos em falhas: fica no que sobra (o filamento já entra nas compras do "+cp+")"],
+    fil:["🧵 Filamento",`volta para ${cp}, que comprou os rolos`],
+    energia:["⚡ Energia",`para ${cp}, que paga a luz`],
+    mao:["✋ Mão de obra",`para ${cp}`],
+    maquina:["🖨️ Desgaste e manutenção","vai para a caixinha 🔧 Manutenção"],
+    falha:["⚠️ Perdas e falhas","reserva para impressões que dão errado"],
     extras:["📦 Extras (embalagem, argola…)",`fica no que sobra; se ${cp} pagou do bolso, lance com 💰 em Despesas`],
     outros:["Outros custos (itens avulsos)","fica no que sobra"]};
   const L=Object.keys(PARA).filter(k=>(t[k]||0)>0.004);
@@ -2765,10 +2804,37 @@ function detCustos(mes){
 function detDespesas(mes){
   const L=D.despesas.filter(d=>!d.vendaId&&d.data.startsWith(mes)).sort((a,b)=>a.data.localeCompare(b.data)), cp=esc(comprador());
   return L.map(d=>`<tr class="det"><td>${esc(d.descricao||d.categoria)}${d.descricao?` <span class="muted">(${esc(d.categoria)})</span>`:""} · ${fmtData(d.data)}`+
-    `<span class="para">→ ${d.doGui?`💰 ${cp} pagou do bolso: as vendas devolvem (prioridade 2)`:d.pago===false?"a pagar":"paga"}</span></td><td class="n">${brl(d.valor)}</td></tr>`).join("");
+    `<span class="para">→ ${d.doGui?`💰 ${cp} pagou do bolso: as vendas devolvem`:d.pago===false?"a pagar":"paga"}</span></td><td class="n">${brl(d.valor)}</td></tr>`).join("");
 }
+// 1.51.0: aba do Resumo guardada no aparelho
+function abaResumo(k){k=["mes","gui","cx","ano"].includes(k)?k:"mes";LS.set("resumoAba",k);
+  document.querySelectorAll("#rTabs [data-rt]").forEach(b=>b.classList.toggle("on",b.dataset.rt===k));
+  document.querySelectorAll("#s-resumo [data-rp]").forEach(d=>d.hidden=d.dataset.rp!==k);
+  $(".rMesL").style.display=k==="mes"?"":"none"}
+$("#rTabs").addEventListener("click",e=>{const b=e.target.closest("[data-rt]");if(b)abaResumo(b.dataset.rt)});
+// frase do mês: fechou positivo ou negativo, e por quê
+function fraseMes(r,mes){const [a,m]=mes.split("-"),nm=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"][+m-1],
+    atual=mes===hoje().slice(0,7),Nm=nm[0].toUpperCase()+nm.slice(1),verbo=atual?"está, até agora,":"fechou";
+  if(!r.n&&!r.desp&&!r.parc)return["neu",`${Nm} de ${a}: nenhuma venda nem despesa lançada.`];
+  if(r.sobra>=0)return["pos",`${Nm} ${verbo} com sobra de <b>${brl(r.sobra)}</b>${r.parc?`, já descontando a parcela da impressora (${brl(r.parc)})`:""}.`];
+  const P=[];if(r.parc)P.push(`a parcela da impressora (${brl(r.parc)})`);if(r.desp)P.push(`${brl(r.desp)} em despesas`);
+  return["neg",`${Nm} ${verbo} em <b>${brl(r.sobra)}</b>: o lucro das vendas (${brl(r.lucro)}) não cobriu ${P.join(" e ")||"os custos"}.`]}
 function renderResumo(){
   const M=agregar(), mes=$("#rMes").value, r=resumoMes(M,mes);
+  abaResumo(LS.get("resumoAba"));
+  {const [c,t]=fraseMes(r,mes);$("#rFrase").className="rFrase "+c;$("#rFrase").innerHTML=t}
+  const kp=(l,v,cls="",sub="")=>`<div class="kpi"><div class="l">${l}</div><div class="v ${cls}">${brl(v)}</div>${sub?`<div class="l" style="text-transform:none;font-weight:400">${sub}</div>`:""}</div>`;
+  $("#rKpis").innerHTML=kp("Vendeu",r.fat,"",`${r.n} venda${r.n===1?"":"s"}`)+kp("Lucro das vendas",r.lucro,r.lucro<0?"taxa":"lucro")+
+    kp("Despesas e parcelas",r.desp+r.parc)+kp("Sobra do mês",r.sobra,r.sobra<0?"taxa":"lucro");
+  // cascata: cada linha com barra do tamanho do valor; o detalhe abre ao tocar
+  {const mx=Math.max(1,r.fat,r.custo,r.desp,r.parc,r.taxa,Math.abs(r.sobra)),bar=(v,c)=>`<div class="cb"><i style="width:${Math.min(100,Math.abs(v)/mx*100).toFixed(1)}%;background:${c}"></i></div>`;
+   const lc=(l,v,c,det,sinal="−")=>`<details${det?"":" class=\"sem\""}><summary><div class="cl"><span>${sinal?sinal+" ":""}${l}${det?"<small>ver detalhe</small>":""}</span><span>${brl(v)}</span></div>${bar(v,c)}</summary>${det?`<table class="resumo">${det}</table>`:""}</details>`;
+   const dc=detCustos(mes),dd=detDespesas(mes);
+   $("#rCasc").innerHTML=lc("Vendeu",r.fat,"#378ADD","","")+(r.taxa>0.004?lc("Taxas de cartão",r.taxa,"#B4B2A9",""):"")+
+     lc("Custo das peças",r.custo,"#B4B2A9",dc)+lc(`Despesas${r.desp?` (${D.despesas.filter(d=>!d.vendaId&&d.data.startsWith(mes)).length})`:""}`,r.desp,"#F0997B",dd)+
+     (r.parc>0.004?lc("Parcelas a pagar",r.parc,"#E24B4A",r.parcPago?`<tr class="det"><td>Já pagas ✓ neste mês (não descontam)</td><td class="n">${brl(r.parcPago)}</td></tr>`:""):"")+
+     `<details class="fim"><summary><div class="cl"><span>= Sobra</span><span class="${r.sobra<0?"taxa":"lucro"}">${brl(r.sobra)}</span></div>${bar(r.sobra,r.sobra<0?"#E24B4A":"#1D9E75")}</summary></details>`;
+   document.querySelectorAll("#rCasc details.sem").forEach(d=>d.querySelector("summary").onclick=e=>e.preventDefault())}
   // linhas com "−" mostram o valor sem sinal (o sinal já está no texto)
   const lin=(cls,l,v)=>`<tr class="${cls}"><td>${l}</td><td class="n">${brl(v)}</td></tr>`;
   const cor=v=>`style="color:${v<0?"var(--bad)":"var(--ok)"}"`;
@@ -2784,7 +2850,7 @@ function renderResumo(){
   const avisos=[];
   if(!r.n)avisos.push("Nenhuma venda neste mês.");
   if(!r.desp)avisos.push("Nenhuma outra despesa lançada neste mês.");
-  if(r.parc||r.parcPago)avisos.push("Parcelas: só as partes ainda não marcadas como pagas (✓ em Contas do mês) descontam da sobra. Parcelamento de filamento não entra: ele já está no custo das vendas.");
+  if(r.parc||r.parcPago)avisos.push("Parcelas: só descontam as partes ainda não marcadas com ✓ em Contas do mês.");
   $("#rObs").textContent=avisos.join(" ");
   renderContas(mes);renderDestinos(mes);
   const sel=$("#rAno"), A=anos();
@@ -2793,7 +2859,7 @@ function renderResumo(){
   let h=`<tr><th>Mês</th><th class="n">Lucro vendas</th><th class="n">Outras despesas</th><th class="n">Lucro líquido</th><th class="n">Parcelas a pagar</th><th class="n">Sobra</th></tr>`;
   MESES.forEach((n,i)=>{const m=`${ano}-${String(i+1).padStart(2,"0")}`;if(!M[m])return;
     const x=resumoMes(M,m);for(const k in t)t[k]+=x[k];
-    h+=`<tr><td style="cursor:pointer" onclick="$('#rMes').value='${m}';renderResumo();scrollTo({top:0,behavior:'smooth'})">${n}/${ano}</td><td class="n">${brl(x.lucro)}</td>
+    h+=`<tr><td style="cursor:pointer" onclick="$('#rMes').value='${m}';abaResumo('mes');renderResumo();scrollTo({top:0,behavior:'smooth'})"><a href="#" onclick="return false">${n}/${ano}</a></td><td class="n">${brl(x.lucro)}</td>
       <td class="n"><a href="#" onclick="abrirMes('despesas','${m}');return false" title="Editar despesas">${x.desp?brl(x.desp):"–"}</a></td><td class="n">${brl(x.liquido)}</td><td class="n">${x.parc?brl(x.parc):"–"}</td><td class="n"><b class="${x.sobra<0?"taxa":"lucro"}">${brl(x.sobra)}</b></td></tr>`});
   h+=`<tr><th>Total ${ano}</th><th class="n">${brl(t.lucro)}</th><th class="n">${brl(t.desp)}</th><th class="n">${brl(t.liquido)}</th><th class="n">${brl(t.parc)}</th><th class="n">${brl(t.sobra)}</th></tr>`;
   $("#tResumoAno").innerHTML=h;
@@ -2815,6 +2881,7 @@ function renderDestinos(mes){
     V.map(v=>{const d=F.porVenda[v.id];return`<tr><td>${fmtData(v.data)}</td><td>${esc(v.cliente)}</td><td class="n">${brl(d.caixa)}</td><td class="n">${brl(d.gui)}</td><td class="n">${brl(d.manut)}</td><td class="n">${brl(d.empresa)}</td><td class="n">${brl(d.socios)}</td>
       <td>${d.gui>0.004?(v.repassado?'<span class="tag ok">entregue</span>':`<button class="btn sm sec2" onclick="repassei('${v.id}')">🧵 Repassei</button>`):""}</td></tr>`}).join("")
     :'<tr><td class="muted">Nenhuma venda neste mês.</td></tr>';
+  $("#rDestSum").textContent=V.length?`${cp} ${brl(t.gui)} · 🔧 ${brl(t.manut)} · empresa ${brl(t.empresa)} · sócios ${brl(t.socios)}`:"nenhuma venda no mês";
   const falta=soma(D.vendas.filter(v=>!v.repassado),v=>F.porVenda[v.id]?.gui||0);
   renderCaixas();renderGui();
   $("#rDestObs").textContent=falta>0.004?`Falta entregar a ${comprador()} ${brl(falta)} das vendas (todas as datas). Toque em “🧵 Repassei” quando entregar.`:"";
@@ -2832,20 +2899,27 @@ function renderGui(){
   const tot=soma(C,c=>c.valor), volt=soma(C,c=>c.valor-c.resto), falta=soma(C,c=>c.resto);
   const k=(t,v,cls="")=>`<div><small>${t}</small><b class="${cls}">${brl(v)}</b></div>`;
   $("#guiKpis").innerHTML=k("Pagou do bolso",tot)+k("Já voltou",volt,"lucro")+k("Falta voltar",falta,falta>0.004?"taxa":"lucro");
+  $("#guiBarra").innerHTML=tot>0.004?`<div class="gbar" style="height:10px"><i style="width:${Math.min(100,volt/tot*100).toFixed(0)}%"></i></div><div class="muted" style="font-size:.82rem;margin-bottom:8px">Já voltou ${pct(volt/tot)} do que ${cp} pagou do bolso.</div>`:"";
   // dinheiro das vendas que é do Gui (energia + bolso + mão de obra) e ainda não foi entregue a ele
   const V=D.vendas.map(v=>({v,g:F.porVenda[v.id]?.gui||0})).filter(x=>x.g>0.004), sep=soma(V,x=>x.g), ent=soma(V.filter(x=>x.v.repassado),x=>x.g);
-  $("#guiEntregar").innerHTML=V.length?`As vendas já separaram <b>${brl(sep)}</b> para ${cp} (energia, o que ele pagou do bolso e mão de obra). Entregue: <b>${brl(ent)}</b>.`+
-    (sep-ent>0.004?`<div class="row" style="margin-top:8px;align-items:center"><b class="taxa">Falta entregar ${brl(sep-ent)}</b><button class="btn sm" id="btnRepTodos">💰 Já entreguei tudo</button></div>`:` <span class="tag ok">✓ tudo entregue</span>`)
+  $("#guiEntregar").innerHTML=V.length?(sep-ent>0.004
+      ?`<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span>Separado nas vendas e ainda não entregue a ${cp}: <b class="taxa">${brl(sep-ent)}</b></span><button class="btn sm" id="btnRepTodos">💰 Já entreguei</button></div>
+        <div class="muted" style="font-size:.8rem;margin-top:4px">Das vendas, ${brl(sep)} são de ${cp} (energia, mão de obra e o que ele pagou do bolso); ${brl(ent)} já foram entregues.</div>`
+      :`✓ Tudo que as vendas separaram para ${cp} (${brl(sep)}) já foi entregue.`)
     :`Nenhuma venda ainda: quando houver, aqui aparece quanto das vendas é de ${cp} e se já foi entregue.`;
   const b=$("#btnRepTodos");if(b)b.onclick=repassarTodos;
   const L=C.slice().sort((a,b)=>(b.resto>0.004)-(a.resto>0.004)||b.data.localeCompare(a.data));
-  $("#guiLista").innerHTML=L.length?L.map(c=>{const p_=c.valor?Math.min(100,(c.valor-c.resto)/c.valor*100):100;
+  const item=c=>{const p_=c.valor?Math.min(100,(c.valor-c.resto)/c.valor*100):100;
     return`<div class="gitem"><div class="t"><b>${esc(c.nome||nomeFil(filamentoDe(c.filamentoId)))}</b><b>${brl(c.valor)}</b></div>
       <div class="sub2">${fmtData(c.data)} · ${c.insQ?"🔩 "+fmtUn(c.insQ):c.conta?"📄 conta":"🧵 filamento "+fmtG(c.g)}${c.parcelado?" · parcelado":""}</div>
       <div class="gbar"><i style="width:${p_.toFixed(0)}%"></i></div>
       <div>${c.resto>0.004?`<b class="taxa">Falta voltar ${brl(c.resto)}</b>${c.valor-c.resto>0.004?` <span class="muted">· já voltou ${brl(c.valor-c.resto)}</span>`:""}`:'<span class="tag ok">✓ voltou tudo</span>'}</div>
-      ${c.pagos.length?`<div class="orig">De onde veio: ${c.pagos.map(x=>`${x.fonte==="venda"?`venda de ${esc(x.cliente)}`:esc(x.fonte)} (${fmtData(x.data)}) ${brl(x.v)}`).join(" · ")}</div>`:""}</div>`}).join("")
-    :'<p class="muted">Nada registrado ainda. Compras de filamento e despesas marcadas com 💰 em Despesas aparecem aqui.</p>';
+      ${c.pagos.length?`<div class="orig">De onde veio: ${c.pagos.map(x=>`${x.fonte==="venda"?`venda de ${esc(x.cliente)}`:esc(x.fonte)} (${fmtData(x.data)}) ${brl(x.v)}`).join(" · ")}</div>`:""}</div>`};
+  // 1.51.0: duas listas fechadas: o que falta voltar e o que já voltou tudo
+  const LF=L.filter(c=>c.resto>0.004),LO=L.filter(c=>c.resto<=0.004);
+  $("#guiFaltaD").hidden=!LF.length;$("#guiFaltaS").innerHTML=`Falta voltar · ${LF.length} compra${LF.length===1?"":"s"} <span class="muted">(${brl(soma(LF,c=>c.resto))})</span>`;$("#guiFalta").innerHTML=LF.map(item).join("");
+  $("#guiOkD").hidden=!LO.length;$("#guiOkS").innerHTML=`Já voltou tudo · ${LO.length} compra${LO.length===1?"":"s"}`;$("#guiOk").innerHTML=LO.map(item).join("");
+  $("#guiLista").hidden=!!L.length;$("#guiLista").innerHTML=L.length?"":'<p class="muted">Nada registrado ainda. Compras de filamento e despesas marcadas com 💰 em Despesas aparecem aqui.</p>';
 }
 // marca de uma vez todas as vendas com parte do Gui ainda não entregue (1.16.0)
 const repassarTodos=async()=>{const F=fluxo(),L=D.vendas.filter(v=>!v.repassado&&(F.porVenda[v.id]?.gui||0)>0.004),t=soma(L,v=>F.porVenda[v.id].gui);
@@ -2883,6 +2957,7 @@ function renderCaixas(){
   $("#tRet").innerHTML=R.length?`<tr><th>Data</th><th>De onde</th><th>Para quê</th><th class="n">Valor</th><th></th></tr>`+
     R.slice().sort((a,b)=>b.data.localeCompare(a.data)).map(x=>`<tr><td>${fmtData(x.data)}</td><td>${nomeCx(x.caixa)}</td><td style="white-space:normal">${esc(x.obs||"")}</td><td class="n">${brl(x.valor)}</td>
       <td><button class="btn sm del" onclick="apagar('retiradas','${x.id}')">✕</button></td></tr>`).join(""):"";
+  $("#tRetN").textContent=R.length?`(${R.length})`:"(nenhuma)";
   if(!$("#fRet").data.value)$("#fRet").data.value=hoje();
 }
 $("#fRet").onsubmit=e=>{e.preventDefault();const f=e.target,valor=r2(f.valor.value);if(!(valor>0))return avisar("Coloque o valor.");
@@ -3484,6 +3559,11 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.51.0",data:"2026-12-07",titulo:"Resumo mais claro, em abas",itens:[
+    {novo:"O Resumo ganhou abas: Mês, Dinheiro do Gui, Caixinhas e Ano. O mês começa com uma frase dizendo se fechou positivo ou negativo e por quê, 4 números (vendeu, lucro, despesas, sobra) e “Como chegou na sobra” com uma barra em cada linha.",
+     uso:"Resumo: escolha a aba no topo. Toque em “ver detalhe” no custo das peças ou nas despesas para abrir a lista."},
+    {novo:"Dinheiro do Gui mostra um número por assunto: quanto ele pagou, quanto já voltou (com barra) e quanto falta entregar. As compras ficam em duas listas fechadas: falta voltar e já voltou tudo.",
+     uso:"Resumo › Dinheiro do Gui: toque na lista para abrir; 💰 Já entreguei marca o repasse."}]},
   {v:"1.50.3",data:"2026-12-07",titulo:"Lucro de 1 peça sozinha corrigido",itens:[
     {novo:"Correção: no cartão do produto, a linha “🔹 Só 1 peça” e a tabela “Custo de cada peça pela quantidade” calculavam o lucro com o preço da mesa cheia e mostravam prejuízo (ex.: Pikachu −R$ 6,11). Agora usam o preço de cada quantidade (Pikachu sozinho: R$ 28,90, lucro R$ 14,89).",
      uso:"Produtos: a linha mostra custo, preço e lucro de 1 peça sozinha; a tabela ganhou a coluna Preço de cada."}]},

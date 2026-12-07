@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-07, versão 1.50.3)
+## Estado atual (2026-12-07, versão 1.51.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -368,6 +368,9 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.50.2: chip da escada (`data-ep`) também troca o preço do item (o orçamento o256 tinha o Pikachu a R$ 6, preço fixo antigo, que `precoAuto` tratava como digitado).
 - 1.50.3: “🔹 Só 1 peça” no cartão e a tabela por quantidade usam `precoQtd(p,q)` (antes o preço da mesa: Pikachu aparecia com −R$ 6,11).
 - 2026-12-07: no dados.json, Manutag e Porta retrato bola de natal sem preço fixo (eram R$ 5,00 e ficaram abaixo do custo com a limpeza da placa): passam ao sugerido R$ 10,90; cópia em `backup/`.
+- 1.51.0 (pedido do dono, "Resumo confuso"): Resumo em abas (`abaResumo`, `p3d.resumoAba`; painéis `[data-rp]` mes/gui/cx/ano). Mês: `fraseMes` (fechou positivo/negativo e por quê), 4 KPIs, cascata `#rCasc`
+  (linhas `<details>` com barra; `detCustos`/`detDespesas` abrem em "ver detalhe"; textos sem "prioridade N"), Contas do mês e "Para onde foi o dinheiro" fechado (`#rDestSum`). `#tResumo` continua calculado, escondido.
+  Dinheiro do Gui: KPIs + barra (`#guiBarra`), um aviso de "falta entregar", compras em duas listas fechadas (`#guiFalta`, `#guiOk`). Caixinhas: saída e lista de saídas em `<details>`. Ano: tocar no mês volta à aba Mês.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -458,3 +461,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.50.1 | 2026-12-06 | Catálogo: selo “3 por R$ 36,90 cada” com o total mais fraco embaixo |
 | 1.50.2 | 2026-12-07 | Orçamento: tocar num preço da escada também troca o preço do item |
 | 1.50.3 | 2026-12-07 | Correção: lucro de 1 peça sozinha (cartão e tabela por quantidade) com o preço daquela quantidade, não o da mesa cheia |
+| 1.51.0 | 2026-12-07 | Resumo em abas (Mês, Dinheiro do Gui, Caixinhas, Ano): frase do mês, 4 números, cascata com barras e detalhes fechados; Gui com um número por assunto e listas fechadas |
