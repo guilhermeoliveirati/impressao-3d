@@ -914,7 +914,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.54.0";
+const VERSAO="1.55.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1861,13 +1861,13 @@ function renderVendas(){
   $("#vResumo").innerHTML=`${L.length} vendas · ${num(s.p,0)} peças · Faturamento <b>${brl(s.f)}</b> · Custo ${brl(s.c)} · Taxas ${brl(s.t)} · Lucro <b>${brl(s.l)}</b>`+(q?" · busca em todos os meses":"")+porVendedorTxt(L);
   $("#tVendas").innerHTML=`<tr><th>Data</th><th>Cliente</th><th>Itens</th><th class="n">Cobrado</th><th>Pagamento</th><th class="n">Custo</th><th class="n">Taxa</th><th class="n">Lucro</th><th></th></tr>`+
     L.slice().reverse().map(v=>`<tr><td>${fmtData(v.data)}</td><td>${esc(v.cliente)}${tagReceber(v)}${v.vendedor?`<div class="muted" style="font-size:.8rem">🧑‍💼 ${esc(v.vendedor)}</div>`:""}</td><td style="white-space:normal;min-width:200px">${esc(descItens(v))}${v.frete?` <span class="muted">+ frete ${brl(v.frete)}</span>`:""}</td><td class="n"><b>${brl(v.cobrado)}</b></td><td>${esc(v.metodo)}</td><td class="n">${brl(v.custo)}</td><td class="n">${brl(v.taxa)}</td><td class="n lucro">${brl(v.lucro)}</td>
-    <td>${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""} `:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> <button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button> <button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></td></tr>`).join("");
+    <td>${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""} `:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> ${btnVoltarProd(v)}<button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button> <button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></td></tr>`).join("");
   $("#vCards").innerHTML=L.slice().reverse().map(v=>`<div class="vcard">
     <div class="l1"><b>${esc(v.cliente)}${tagReceber(v)}</b><span class="muted">${fmtData(v.data)}</span></div>
     <div class="l2"><span class="big">${brl(v.cobrado)}</span><span class="tag">${esc(v.metodo)}</span>${v.vendedor?`<span class="tag">🧑‍💼 ${esc(v.vendedor)}</span>`:""}</div>
     <div class="l3">${esc(descItens(v))}${v.frete?` · frete ${brl(v.frete)}`:""}</div>
     <div class="l3">Custo ${brl(v.custo)}${v.taxa?` · Taxa cartão <span class="taxa">${brl(v.taxa)}</span>`:""} · Lucro <span class="lucro">${brl(v.lucro)}</span></div>
-    <div class="acts">${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""}`:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> <button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button><button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></div></div>`).join("");
+    <div class="acts">${v.recebido===false?`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""}`:""}${btnRepasse(v)}<button class="btn sm sec2" onclick="recibo('${v.id}')">🧾 Recibo</button> ${btnVoltarProd(v)}<button class="btn sm sec2" onclick="editarVenda('${v.id}')">Editar</button><button class="btn sm del" onclick="apagar('vendas','${v.id}')">✕</button></div></div>`).join("");
 }
 window.editarVenda=id=>{const v=D.vendas.find(x=>x.id===id);
   fV.id.value=v.id;fV.cliente.value=v.cliente;fV.data.value=v.data;fV.cobrado.value=v.cobrado;fV.frete.value=v.frete||0;fV.metodo.value=v.metodo||"Pix";fV.vendedor.value=v.vendedor||"";
@@ -1890,6 +1890,13 @@ window.apagar=async(col,id)=>{
   if(col==="falhas")D.estoque=D.estoque.filter(m=>m.falhaId!==id);
   D[col]=D[col].filter(x=>x.id!==id);salvar();render();
   toastDesfazer({estoque:"Movimentação apagada",vendas:"Venda apagada",despesas:"Despesa apagada",orcamentos:"Orçamento apagado",clientes:"Cliente apagado",parcelamentos:"Parcelamento apagado",produtos:"Produto apagado"}[col]||"Apagado",antes)};
+/* 1.55.0: venda lançada por engano a partir de um pedido → volta o pedido para a produção (pronto) e tira a venda e os gastos dela */
+window.voltarProducao=async id=>{const v=D.vendas.find(x=>x.id===id),o=D.orcamentos.find(x=>x.vendaId===id);if(!v||!o)return;
+  if(!await confirmar(`Voltar o pedido de ${o.cliente} para a produção?\nA venda de ${fmtData(v.data)} (${brl(v.cobrado)}) sai de Vendas, os gastos dela saem de Despesas e as peças voltam a contar no estoque. O pedido fica em “Pronto” na Fila, para lançar a venda de novo quando for a hora.`,"↩️ Voltar para a produção"))return;
+  const antes=JSON.stringify(D);
+  o.status="producao";o.etapa="pronto";o.vendaId=null;D.despesas=D.despesas.filter(d=>d.vendaId!==id);D.vendas=D.vendas.filter(x=>x.id!==id);
+  salvar();render();toastDesfazer(`Pedido de ${o.cliente} voltou para a produção`,antes)};
+const btnVoltarProd=v=>D.orcamentos.some(o=>o.vendaId===v.id)?`<button class="btn sm sec2" onclick="voltarProducao('${v.id}')" title="Lançada por engano: o pedido volta para a Fila">↩️ Produção</button> `:"";
 let _toastT=null;
 function toastDesfazer(txt,antes){let t=$("#toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");document.body.append(t)}
   t.innerHTML=`<span>🗑️ ${esc(txt)}</span><button type="button">↶ Desfazer</button>`;t.hidden=false;clearTimeout(_toastT);
@@ -2029,7 +2036,7 @@ function renderOrcamentos(){
     <div class="l3">${esc(descItens(o))}${o.frete?` · frete ${brl(o.frete)}`:""}</div>
     <div class="nums"><div><small>Valor</small><b>${brl(o.valor)}</b></div><div><small>Custo</small><b>${brl(o.custo)}</b></div><div><small>Lucro</small><b class="${l>=0?"lucro":"taxa"}">${brl(l)}</b></div></div>
     ${o.obs?`<div class="l3">${esc(o.obs)}</div>`:""}
-    <div class="acts">${o.status==="estocado"?`<span class="muted">📦 guardado em ${fmtData(o.estocadoEm||o.data)}${(o.itens||[]).some(x=>x.real)?` · ${(o.itens||[]).filter(x=>x.real).map(x=>`${num(x.real.qtd,0)} a ${brl(x.real.custoUn)}`).join(", ")}`:""}</span> <button class="btn sm sec2" onclick="gastosEstoque('${o.id}')">✏️ Corrigir gastos</button>`:o.status==="aprovado"?(temVenda?`<button class="btn sm sec2" onclick="verVendaOrc('${o.id}')">Ver venda</button>`:""):o.status==="producao"?`<button class="btn sm sec2" onclick="abrirMes('producao')">🏭 Ver na produção</button>`:`<button class="btn sm" onclick="aprovarOrc('${o.id}')">✅ Aprovar</button>`}
+    <div class="acts">${o.status==="estocado"?`<span class="muted">📦 guardado em ${fmtData(o.estocadoEm||o.data)}${(o.itens||[]).some(x=>x.real)?` · ${(o.itens||[]).filter(x=>x.real).map(x=>`${num(x.real.qtd,0)} a ${brl(x.real.custoUn)}`).join(", ")}`:""}</span> <button class="btn sm sec2" onclick="gastosEstoque('${o.id}')">✏️ Corrigir gastos</button>`:o.status==="aprovado"?(temVenda?`<button class="btn sm sec2" onclick="verVendaOrc('${o.id}')">Ver venda</button> <button class="btn sm sec2" onclick="voltarProducao('${o.vendaId}')">↩️ Voltar para a produção</button>`:""):o.status==="producao"?`<button class="btn sm sec2" onclick="abrirMes('producao')">🏭 Ver na produção</button>`:`<button class="btn sm" onclick="aprovarOrc('${o.id}')">✅ Aprovar</button>`}
       ${o.status==="aberto"?`<button class="btn sm sec2" onclick="recusarOrc('${o.id}')">Recusado</button>`:""}${o.status==="recusado"?`<button class="btn sm sec2" onclick="reabrirOrc('${o.id}')">Reabrir</button>`:""}
       <button class="btn sm sec2" onclick="enviarOrc('${o.id}')">📤 Enviar</button>${pixOk()&&o.status!=="estocado"&&+o.valor>0?`<button class="btn sm sec2" onclick="pixOrc('${o.id}')">💠 Pix</button>`:""}
       <button class="btn sm sec2" onclick="editarOrc('${o.id}')">Editar</button>
@@ -3599,6 +3606,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.55.0",data:"2026-12-08",titulo:"Voltar pedido para a produção",itens:[
+    {novo:"Venda lançada por engano a partir de um pedido agora pode voltar para a produção: a venda sai, os gastos dela saem de Despesas e o pedido volta para a Fila como “Pronto”, com vendedor, sinal e itens.",
+     uso:"Vendas: toque em ↩️ Produção na venda (só aparece nas vendas que vieram de um pedido). Ou em Orçamentos › Vendidos: ↩️ Voltar para a produção. Errou? Toque em ↶ Desfazer logo em seguida."}]},
   {v:"1.54.0",data:"2026-12-08",titulo:"Sempre a mesa inteira",itens:[
     {novo:"O orçamento agora usa peças prontas primeiro e, quando precisa imprimir, conta sempre a mesa inteira: o custo e o preço de cada peça são os da mesa cheia, seja 1 peça ou 10. Embaixo do item aparece, por exemplo, “🖨️ 1 mesa de 3: 1 para o pedido + 2 para o estoque”. Tempo e filamento contam a mesa inteira.",
      uso:"Orçamentos: nada muda no jeito de usar. Para voltar ao preço pela quantidade (como antes), desmarque Config › Custos de produção › 🧩 Sempre imprimir a mesa inteira."},
