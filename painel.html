@@ -793,6 +793,8 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
       <label>Margem de lucro padrão (%)<input data-c="margemPct" type="number" step="1" min="0"></label>
       <label>Quanto quero sobrar por mês (R$)<input data-c="metaSobra" type="number" step="10" min="0"></label>
       <label title="Usado para sugerir a data de entrega do orçamento (fila + o pedido). Vazio = 24 h">Horas de impressão por dia<input data-c="horasDia" type="number" step="1" min="1" max="24" placeholder="24"></label>
+      <label style="grid-column:1/-1;flex-direction:row;align-items:flex-start;gap:10px;font-weight:500"><input type="checkbox" id="cfgMesa" style="min-height:0;width:20px;height:20px;flex:none;margin-top:2px"> <span><b>🧩 Sempre imprimir a mesa inteira</b><br><span class="muted" style="font-size:.85rem">Preço da mesa cheia para qualquer quantidade; o que sobra vai para as peças prontas. Desmarcado = preço pela quantidade, como até a 1.53.0.</span></span></label>
+      <label style="grid-column:1/-1;flex-direction:row;align-items:flex-start;gap:10px;font-weight:500"><input type="checkbox" id="cfgCred" style="min-height:0;width:20px;height:20px;flex:none;margin-top:2px"> <span><b>💳 Aceito cartão de crédito</b><br><span class="muted" style="font-size:.85rem">Desmarcado = o crédito não aparece na venda nem nos preços.</span></span></label>
       <label>Arredondar preço sugerido<select data-c="arredondar">
         <option value="nao">Não arredondar</option><option value="1">Para cima, R$ 1</option><option value="90">Terminar em ,90</option><option value="5">Para cima, R$ 5</option></select></label>
     </form>
@@ -912,7 +914,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.53.0";
+const VERSAO="1.54.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1430,9 +1432,18 @@ function lerProduto(){
 }
 // 1.48.0: preço no canal para receber o mesmo que no Pix: (preço + fixo) ÷ (1 − taxa)
 const precoCanal=(base,k)=>{const t=Math.min(0.95,(+k.pct||0)/100);return r2(arredondar((base+(+k.fixo||0))/(1-t)))};
+/* 1.54.0: chaves de Config. mesaInteira (padrão ligado): sempre imprime a mesa cheia — custo e preço da mesa cheia, tempo e material
+   da mesa inteira, a sobra vai para as peças prontas. Desligado = regra da 1.46–1.53 (preço pela quantidade, arquivo de 1 peça).
+   credito (padrão desligado): mostra o cartão de crédito na venda e nos preços. */
+const mesaInteira=()=>D.config.mesaInteira!==false, aceitaCredito=()=>D.config.credito===true;
+$("#cfgMesa").onchange=e=>{D.config.mesaInteira=e.target.checked;salvar();render()};
+$("#cfgCred").onchange=e=>{D.config.credito=e.target.checked;salvar();render()};
+// q peças pedidas → peças que a impressora faz (mesas cheias)
+function qImp(p,q){q=Math.max(0,+q||0);if(!p||!mesaInteira()||!q)return q;const N=Math.max(1,Math.round(custoProduto(p).un||1));return Math.ceil(q/N)*N}
+const qImpX=(x,q)=>qImp(x.produtoId&&D.produtos.find(y=>y.id===x.produtoId),q);
 // Preço necessário em cada forma de pagamento para receber o mesmo valor do Pix.
 function precosPorPagamento(base){
-  return["Pix","Débito","Crédito 1x","Crédito 3x","Crédito 6x","Crédito 10x"].filter(m=>D.taxas[m]!=null)
+  return["Pix","Débito","Crédito 1x","Crédito 3x","Crédito 6x","Crédito 10x"].filter(m=>D.taxas[m]!=null&&(aceitaCredito()||!m.startsWith("Crédito")))
     .map(m=>({m,taxa:D.taxas[m],preco:D.taxas[m]?r2(arredondar(base/(1-D.taxas[m]))):base}));
 }
 function calcProduto(){
@@ -1459,7 +1470,7 @@ function calcProduto(){
   $("#pUmInfo").innerHTML=prodUm?`<div class="infobox" style="margin-top:6px"><span>📂 <b>1 peça sozinha</b>: ${fmtHMS(prodUm.min)} · ${num(soma(prodUm.fil,f=>f.g),2)} g
       <span class="muted">(${esc(prodUm.arq||"arquivo")})</span>${un>1?"":` <span class="taxa">· só vale com mais de 1 peça por impressão</span>`}</span>
       <button type="button" class="btn sm del" data-umrm title="Tirar o arquivo de 1 peça">✕</button></div>`:"";
-  const tabQtd=temUm(p,c)?(()=>{const Q=un<=6?[...Array(un).keys()].map(i=>i+1):[1,2,Math.round(un/2),un-1,un];
+  const tabQtd=!mesaInteira()&&temUm(p,c)?(()=>{const Q=un<=6?[...Array(un).keys()].map(i=>i+1):[1,2,Math.round(un/2),un-1,un];
     return`<h3>📦 Custo de cada peça pela quantidade do pedido</h3><table class="mesa"><tr><th>Peças</th><th class="n">Tempo</th><th class="n">Custo de cada</th><th class="n">Preço de cada</th><th class="n">Lucro de cada</th></tr>`+
       Q.map(q=>{const cq=custoQtd(p,q),pq=precoQtd(p,q);return`<tr><td>${q}${q===un?" (mesa cheia)":""}</td><td class="n">${fmtHMS(cq.horasQ*60)}</td><td class="n"><b>${brl(cq.unit)}</b></td><td class="n">${brl(pq)}</td><td class="n ${pq-cq.unit>=0?"lucro":"taxa"}">${brl(pq-cq.unit)}</td></tr>`}).join("")+
       `</table><p class="muted" style="margin-top:4px">Pedido com menos peças que a mesa: o orçamento usa esse custo (pelo arquivo de 1 peça). Mais que a mesa: mesas cheias + uma menor com o resto.</p>`})():"";
@@ -1569,7 +1580,7 @@ function renderProdutos(){
   $("#pFiltros").innerHTML=Object.entries(F).map(([k,[t,f,av]])=>{const n=B.filter(f).length;return k!=="todos"&&!n&&k!==filtroProd?"":`<button type="button" class="chip sm${av?" av":""}${k===filtroProd?" on":""}" data-fp="${k}">${t} ${n}</button>`}).join("")+
     (q?`<span class="muted" style="font-size:.85rem">busca “${esc($("#pBusca").value.trim())}” · <a href="#" data-fp="limpa">limpar busca</a></span>`:"");
   const L=B.filter(F[filtroProd][1]);
-  $("#pLista").innerHTML=L.length?L.map(p=>{const c=custoProduto(p),pr=precoDe(p),l=pr-c.unit,um=temUm(p,c)&&custoQtd(p,1);return`<div class="pcard">
+  $("#pLista").innerHTML=L.length?L.map(p=>{const c=custoProduto(p),pr=precoDe(p),l=pr-c.unit,um=!mesaInteira()&&temUm(p,c)&&custoQtd(p,1);return`<div class="pcard">
     ${p.foto?`<img class="foto" src="${p.foto}" alt="${esc(p.nome)}" onclick="verFoto('${p.id}')" loading="lazy">`:""}
     <div class="l1"><b>${esc(p.nome)}</b>${p.categoria?`<span class="tag">${esc(p.categoria)}</span>`:""}${p.arq?`<span class="tag ok" title="Tempo e gramas da mesa lidos do arquivo do fatiador: ${esc(p.arq)}">📂 arquivo</span>`:""}${um?`<span class="tag ok" title="Tem o arquivo de 1 peça sozinha: ${esc(p.um.arq||"")}">📂 1 peça</span>`:""}${PE[p.id]>0?`<span class="tag ok" title="Peças prontas em estoque (custo real da produção)">📦 ${num(PE[p.id],0)} prontas · ${brl(custoPronto(p.id))} cada</span>`:""}${+p.minPronto>0&&(PE[p.id]||0)<+p.minPronto?`<span class="tag aberto" title="Abaixo do mínimo de peças prontas">🔔 produzir: tem ${num(Math.max(0,PE[p.id]||0),0)} de ${num(p.minPronto,0)}</span>`:""}${(p.filamentos||[]).some(f=>!filamentoDe(f.filamentoId))?'<span class="tag aberto" title="O filamento deste produto foi apagado: o custo do filamento está saindo R$ 0">⚠️ filamento apagado: toque em Editar e escolha de novo</span>':""}</div>
     <div class="l3">${fmtTempo(c.horas)} · ${num(c.gramas)} g${(p.insumos||[]).filter(x=>insumoDe(x.insumoId)).map(x=>` · ${num(x.qtd,0)} ${esc(insumoDe(x.insumoId).nome)}`).join("")}${c.un>1?` · ${c.un} por impressão`:""}</div>
@@ -1686,7 +1697,7 @@ const edV=editorItens($("#vItens"),()=>calcVenda());
 $("#vAddItem").onclick=()=>edV.adicionar();
 function chipsPagamento(){
   const box=$("#vChips"),m=fV.metodo.value,cred=m.startsWith("Crédito");
-  box.innerHTML='<span class="rot">Pagamento</span>'+["Pix","Dinheiro","Débito","Crédito"].map(n=>
+  box.innerHTML='<span class="rot">Pagamento</span>'+["Pix","Dinheiro","Débito",...(aceitaCredito()||cred?["Crédito"]:[])].map(n=>
     `<button type="button" class="chip${(n==="Crédito"?cred:m===n)?" on":""}" data-m="${n}">${n}</button>`).join("")+
     (cred?`<select id="vParc">${Array.from({length:10},(_,i)=>`<option value="Crédito ${i+1}x"${m===`Crédito ${i+1}x`?" selected":""}>${i+1}x</option>`).join("")}</select>`:"");
 }
@@ -1962,9 +1973,11 @@ function calcOrc(){
   const est=fO.cliente.value===CLI_EST, P=est?{}:{...reservaProntas(fO.id.value).livre};
   const inf=edO.itens.map(x=>{const q=Math.max(0,+x.qtd||0),t=est?0:Math.max(0,P[x.produtoId]||0),u=x.produtoId?Math.min(q,t):0;if(u)P[x.produtoId]=t-u;return{t,u,falta:q-u}});
   const T=edO.itens.filter(x=>tempoInfo(x)), th=edO.itens.reduce((s,x,i)=>s+hImprimir(x,inf[i].falta),0),
-    gt=edO.itens.reduce((s,x,i)=>s+soma(matDoItem(x),m=>+m.g||0)*inf[i].falta,0), pr=soma(inf,y=>y.u), pq=soma(edO.itens.filter(x=>x.produtoId),x=>+x.qtd||0);
+    gt=edO.itens.reduce((s,x,i)=>s+soma(matDoItem(x),m=>+m.g||0)*qImpX(x,inf[i].falta),0), pr=soma(inf,y=>y.u), pq=soma(edO.itens.filter(x=>x.produtoId),x=>+x.qtd||0);
   edO.itens.forEach((x,i)=>{const el=$(`#oItens .item[data-i="${i}"] .fifo`);if(!el)return;const y=inf[i];
-    el.textContent=[y.u?`📦 ${num(y.t,0)} pronta${y.t===1?"":"s"} no estoque`+(y.falta>0?` · imprimir ${num(y.falta,0)}`:" · não precisa imprimir"):"",edO.aviso(x)].filter(Boolean).join(" · ")});
+    const qi=qImpX(x,y.falta),pm=x.produtoId&&D.produtos.find(z=>z.id===x.produtoId),N=pm?Math.max(1,Math.round(custoProduto(pm).un||1)):1;
+    el.textContent=[y.u?`📦 ${num(y.t,0)} pronta${y.t===1?"":"s"} no estoque`+(y.falta>0?` · imprimir ${num(y.falta,0)}`:" · não precisa imprimir"):"",
+      qi>y.falta?`🖨️ ${qi/N>1?`${num(qi/N,0)} mesas`:"1 mesa"} de ${num(N,0)}: ${num(y.falta,0)} para o pedido + ${num(qi-y.falta,0)} para o estoque`:"",edO.aviso(x)].filter(Boolean).join(" · ")});
   $("#oSub").innerHTML=`Itens <b>${brl(sub)}</b>`;
   edO.itens.forEach((x,i)=>{const el=$(`#oItens .item[data-i="${i}"] .escada`);if(el)el.innerHTML=escadaHtml(x)}); // 1.47.0
   const vo=+fO.valor.value||0;
@@ -2321,7 +2334,7 @@ const ETAPA={fila:["Na fila",""],imprimindo:["Imprimindo","ok"],pronto:["Pronto 
 /* Tempo de impressão de um item (1.23.0): impressões (mesas) = qtd ÷ peças por impressão, para cima.
    1.23.1 (regra do dono): o preparo (preparar + timelapse) é UMA vez por item, seja 1 peça ou 10; só o modelo multiplica:
    preparo + qtd × tempo de 1 peça (em horas). Ex.: 6m55s + 10 × 8m9s = 1h28m25s. */
-function tempoInfo(x){const p=x.produtoId&&D.produtos.find(q=>q.id===x.produtoId);if(!p)return null;const c=custoProduto(p),q=Math.max(1,+x.qtd||1),mesas=Math.ceil(q/c.un);
+function tempoInfo(x,exato){const p=x.produtoId&&D.produtos.find(q=>q.id===x.produtoId);if(!p)return null;const c=custoProduto(p),q=exato?Math.max(1,+x.qtd||1):qImp(p,Math.max(1,+x.qtd||1)),mesas=Math.ceil(q/c.un);
   if(c.tPeca==null)return{mesas,h:mesas*c.horas,txt:`${mesas} impressão(ões) × ${fmtHMS(c.horas*60)}`};
   const mp=c.hMao/c.un;
   if(temUm(p,c)){const cq=custoQtd(p,q),h=cq.horasQ+q*mp,ch=Math.floor(q/c.un),r=q%c.un; // 1.46.0: mesas cheias + uma mesa menor com o resto
@@ -2338,7 +2351,7 @@ function usoProntas(itens,PE){return itens.map(x=>{const t=Math.max(0,PE[x.produ
 function faltaItem(x,u){return Math.max(0,(+x.qtd||0)-(+u||0)-(+x.feito||0))}
 function reservaProntas(exceto){const PE={...pecasProntas()},res={};
   filaProd().forEach(o=>{if(o.id!==exceto&&!ehEstoqueOrc(o))res[o.id]=usoProntas(o.itens||[],PE)});return{livre:PE,res}}
-function hImprimir(x,q){return q>0?(tempoInfo({...x,qtd:q})?.h||0):0}
+function hImprimir(x,q,exato){return q>0?(tempoInfo({...x,qtd:q},exato)?.h||0):0}
 function hPedido(o,u){return(o.itens||[]).reduce((s,x,i)=>s+hImprimir(x,faltaItem(x,(u||[])[i])),0)}
 // horas que faltam imprimir na fila (pedidos que ainda não estão prontos), sem as peças prontas
 function horasFila(exceto){const {res}=reservaProntas(exceto);return soma(filaProd().filter(o=>o.id!==exceto&&o.etapa!=="pronto"),o=>hPedido(o,res[o.id]))}
@@ -2371,7 +2384,7 @@ function renderAgenda(){const A=agendaFila(),el=$("#prAgenda");el.hidden=!A.leng
    desde que o 1º pedido não passe do "Entregar até" (cada peça a mais soma tempo). Se atrasaria, junta só o que cabe no prazo;
    se o 1º já não dá no prazo, faz só o dele. Sobrando lugar na mesa (e sem atrasar), sugere completar com peças para o estoque.
    ✓ Imprimi grava x.feito nos itens dos pedidos; o pedido completo vai para "Pronto". Só pedidos de clientes (lotes do estoque têm o ✓ Terminou). */
-function planoImpressao(){const {res}=reservaProntas(),agora=Date.now(),J=[],hq=(pid,q)=>q>0?hImprimir({produtoId:pid},q):0;
+function planoImpressao(){const {res}=reservaProntas(),agora=Date.now(),J=[],hq=(pid,q)=>q>0?hImprimir({produtoId:pid},q,true):0,mi=mesaInteira();
   const R=filaProd().filter(o=>!ehEstoqueOrc(o)&&o.etapa!=="pronto").map(o=>({o,it:(o.itens||[]).map((x,i)=>({x,i,pid:x.produtoId,
     r:x.produtoId&&D.produtos.some(p=>p.id===x.produtoId)?faltaItem(x,(res[o.id]||[])[i]):0}))}));
   const resto=po=>po.it.filter(y=>y.r>0),porProd=po=>{const g={};resto(po).forEach(y=>g[y.pid]=(g[y.pid]||0)+y.r);return g};
@@ -2390,23 +2403,25 @@ function planoImpressao(){const {res}=reservaProntas(),agora=Date.now(),J=[],hq=
         const a=aloc.find(z=>z.o===pr.o&&z.i===y.i);a?a.q+=q:aloc.push({o:pr.o,i:y.i,q})}return n};
       tira(po,base);let n=kr;for(const pr of R.slice(k+1)){if(n<=0)break;n=tira(pr,n)}
       // a sugestão do estoque é opcional: não entra no tempo da fila (mostra quanto a mais leva)
-      const h=hq(pid,base+kr),ini=t;t+=h*3600e3;
-      J.push({p,q:base+kr,est:ke,hEst:ke?hq(pid,base+kr+ke)-h:0,aloc,h,ini,fim:t,N,limitou:kr<Math.min(cap,dem)?{tem:Math.min(cap,dem),o:po.o}:null,atrasa:!cabe(base)})}}
+      // 1.54.0: com a mesa inteira, a sobra para o estoque entra na mesa (e no tempo da fila); só fica de fora se atrasar a entrega
+      const h=hq(pid,base+kr+(mi?ke:0)),ini=t;t+=h*3600e3;
+      J.push({p,q:base+kr,est:ke,hEst:ke&&!mi?hq(pid,base+kr+ke)-h:0,mi,incompleta:mi&&base+kr+ke<N,aloc,h,ini,fim:t,N,limitou:kr<Math.min(cap,dem)?{tem:Math.min(cap,dem),o:po.o}:null,atrasa:!cabe(base)})}}
   return J}
 function renderPlano(){const el=$("#prPlano");if(!el)return;const J=planoImpressao();el.hidden=!J.length;if(!J.length){el.innerHTML="";return}
   const quem=j=>j.aloc.map(a=>`${esc(a.o.cliente.split(" ")[0])} ${num(a.q,0)}`).join(" · ");
   el.innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><b>🧩 Plano de impressão</b><span class="muted">${J.length} ${J.length>1?"mesas":"mesa"} · ${fmtTempo(soma(J,j=>j.h))}</span></div>
     <p class="muted" style="margin:2px 0 4px;font-size:.82rem">Na ordem do 1º pedido. O mesmo produto de outros pedidos vai junto na mesa, sem atrasar a entrega do 1º.</p>`+
-    J.slice(0,8).map((j,n)=>`<div class="lin${n?"":" prox"}"><span class="nr">${n+1}</span><div style="flex:1;min-width:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b>${j.est?` <span class="tag ok" title="Cabem na mesa sem atrasar a entrega">+${num(j.est,0)} p/ estoque? (+${fmtTempo(j.hEst)})</span>`:""}
+    J.slice(0,8).map((j,n)=>`<div class="lin${n?"":" prox"}"><span class="nr">${n+1}</span><div style="flex:1;min-width:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b>${j.est?(j.mi?` <span class="tag ok">+${num(j.est,0)} p/ estoque</span>`:` <span class="tag ok" title="Cabem na mesa sem atrasar a entrega">+${num(j.est,0)} p/ estoque? (+${fmtTempo(j.hEst)})</span>`):""}
       <span class="muted" style="font-size:.8rem">· mesa de ${num(j.N,0)}</span><br><small class="muted">${quem(j)} · ⏱️ ${fmtTempo(j.h)} · pronto ${fmtQuando(j.fim)}</small>
       ${j.limitou?`<br><small class="taxa">⏳ juntei ${num(j.q-j.aloc.filter(a=>a.o===j.limitou.o).reduce((s,a)=>s+a.q,0),0)} de ${num(j.limitou.tem,0)} dos outros pedidos para não atrasar ${esc(j.limitou.o.cliente.split(" ")[0])} (entrega ${fmtData(j.limitou.o.prazo).slice(0,5)})</small>`:""}
+      ${j.incompleta&&!j.atrasa?`<br><small class="taxa">⏳ mesa não vai cheia (${num(j.q+j.est,0)} de ${num(j.N,0)}) para não atrasar a entrega</small>`:""}
       ${j.atrasa?`<br><small class="taxa">📅 ${esc(j.aloc[0]?.o.cliente.split(" ")[0]||"")} já não fica pronto no prazo: só o necessário</small>`:""}</div>
       <button class="btn sm${n?" sec2":""}" onclick="imprimiPlano(${n})">✓ Imprimi</button></div>`).join("")+
     (J.length>8?`<p class="muted" style="margin:6px 0 0;font-size:.8rem">+ ${J.length-8} mesas depois destas.</p>`:"")}
 window.imprimiPlano=n=>{const j=planoImpressao()[n];if(!j)return;
   abrirModal(`<h2>✓ Imprimi</h2><p style="margin-top:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b></p>
     <div class="calc">${j.aloc.map(a=>`<div>${esc(a.o.cliente)}: <b>${num(a.q,0)}</b>× ${esc(a.o.itens[a.i].nome)}</div>`).join("")}</div>
-    <form class="f" onsubmit="return false" style="margin-top:8px"><label>Peças a mais para o estoque${j.est?` (cabiam ${num(j.est,0)} sem atrasar)`:""}<input id="ipEst" type="number" min="0" step="1" value="0"></label></form>
+    <form class="f" onsubmit="return false" style="margin-top:8px"><label>Peças a mais para o estoque${j.est?` (cabiam ${num(j.est,0)} sem atrasar)`:""}<input id="ipEst" type="number" min="0" step="1" value="${j.mi?j.est:0}"></label></form>
     <p class="muted" style="font-size:.85rem">As peças dos pedidos ficam marcadas como impressas; o pedido que ficar completo vai para “Pronto”. As do estoque entram nas peças prontas.</p>
     <div class="row" style="margin-top:10px"><button class="btn" type="button" id="ipOk">✓ Confirmar</button><button class="btn sec2" type="button" onclick="$('#modal').hidden=true">Cancelar</button></div>`);
   $("#ipOk").onclick=()=>{const prontos=[];
@@ -3181,7 +3196,7 @@ function custoFil(id,g){const A=lotes()[id]||[],partes=[];let r=+g||0,valor=0;
   return{valor,partes}}
 const fifoTxt=(id,g)=>g>0?"usa "+custoFil(id,g).partes.map(x=>`${fmtG(x.g)} a ${brl(x.kg)}/kg${x.falta?" (falta no estoque)":""}`).join(" + "):"";
 // custo do item: as qtd peças gastam o filamento dos lotes (o mais antigo primeiro)
-function custoItemProd(p,qtd){const q=Math.max(1,+qtd||1),kg={};
+function custoItemProd(p,qtd){const q=qImp(p,Math.max(1,+qtd||1)),kg={};
   matDeProduto(p).forEach(x=>{const g=x.g*q;kg[x.f]=g>0?custoFil(x.f,g).valor/g*1000:precoKgDe(x.f)});
   return custoQtd(p,q,id=>kg[id]??precoKgDe(id))}
 /* 1.46.0: custo de q peças. Sem o arquivo de 1 peça (p.um), é o da mesa cheia ÷ peças, como antes.
@@ -3330,13 +3345,13 @@ window.apagarCfg=async(col,id)=>{const n=usos(col,id),x=D[col].find(y=>y.id===id
   D[col]=D[col].filter(x=>x.id!==id);salvar();render()};
 $("#cfgAddImp").onclick=()=>{D.impressoras.push({id:novoId("i"),nome:"Impressora "+(D.impressoras.length+1),potenciaW:120,valor:2500,vidaUtilH:4000,manutHora:0.3,preparoMin:7});salvar();renderConfig()};
 
-function renderConfig(){renderConfig148();
+function renderConfig(){renderConfig148();$("#cfgMesa").checked=mesaInteira();$("#cfgCred").checked=aceitaCredito();
   if(document.activeElement?.id!=="tmKwh"&&document.activeElement?.id!=="tmDesde"){$("#tmKwh").value=D.config.tomadaKwh||"";$("#tmDesde").value=D.config.tomadaDesde||""}calcTomada();
   document.querySelectorAll("#fCfg [data-c],#fCfg2 [data-c],#fCfg3 [data-c]").forEach(el=>el.value=D.config[el.dataset.c]??"");
   $('#fCfg2 [data-c="socios"]').placeholder=socios().join(", ");
   {const t=pctsLucro().soma;$("#cfgDivInfo").innerHTML=t===100?"Soma: 100% ✓":`<span class="taxa">A soma dá ${num(t)}%, não 100%.</span> O painel divide na mesma proporção: ${pctsLucro().txt}.`}
   $("#tImp").innerHTML=tabelaCfg("impressoras",["Custo por hora",i=>brl(custoHoraImp(i))]);
-  $("#tTaxas").innerHTML=`<tr><th>Forma</th><th class="n">Taxa (%)</th></tr>`+Object.entries(D.taxas).map(([k,v])=>
+  $("#tTaxas").innerHTML=`<tr><th>Forma</th><th class="n">Taxa (%)</th></tr>`+Object.entries(D.taxas).filter(([k])=>aceitaCredito()||!k.startsWith("Crédito")).map(([k,v])=>
     `<tr><td>${esc(k)}</td><td class="n"><input type="number" step="0.01" value="${r2(v*100)}" style="width:90px;text-align:right;min-height:36px" onchange="D.taxas['${k}']=this.value/100;salvar()"></td></tr>`).join("");
   $("#cfgBackup").innerHTML=`Cópia automática no Google Drive (1 por semana, ficam as 8 últimas): ${D.ultimoBackup?`última em <b>${fmtData(D.ultimoBackup)}</b>`:"<b>ainda não feita</b>"}.`+
     (fonte?.tipo==="drive"?"":" Ela é feita por quem abre o painel pelo Google Drive (celular ou tablet).");
@@ -3584,6 +3599,13 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.54.0",data:"2026-12-08",titulo:"Sempre a mesa inteira",itens:[
+    {novo:"O orçamento agora usa peças prontas primeiro e, quando precisa imprimir, conta sempre a mesa inteira: o custo e o preço de cada peça são os da mesa cheia, seja 1 peça ou 10. Embaixo do item aparece, por exemplo, “🖨️ 1 mesa de 3: 1 para o pedido + 2 para o estoque”. Tempo e filamento contam a mesa inteira.",
+     uso:"Orçamentos: nada muda no jeito de usar. Para voltar ao preço pela quantidade (como antes), desmarque Config › Custos de produção › 🧩 Sempre imprimir a mesa inteira."},
+    {novo:"No 🧩 Plano de impressão da Fila, cada mesa sai cheia e a sobra já vem marcada para o estoque. Se a mesa cheia atrasar a entrega, imprime só o necessário e avisa.",
+     uso:"Produção › Plano de impressão: ✓ Imprimi já vem com as peças do estoque preenchidas; confira e confirme."},
+    {novo:"O cartão de crédito saiu da venda e da tabela de preços por forma de pagamento.",
+     uso:"Para voltar a aceitar crédito: Config › Custos de produção › 💳 Aceito cartão de crédito."}]},
   {v:"1.53.0",data:"2026-12-07",titulo:"Quem vendeu já no orçamento",itens:[
     {novo:"O orçamento agora pede quem vendeu, logo abaixo da data. Quando o pedido é concluído na Produção, a venda já vem com esse vendedor marcado.",
      uso:"Orçamentos: toque no nome em “Quem vendeu” antes de salvar. O nome aparece no cartão do orçamento. Lotes para o 📦 Estoque da empresa não pedem vendedor."}]},

@@ -60,7 +60,7 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
   "versao": 1, "atualizado": "…", "proximoId": 10,     // ids: v vendas, d despesas, p produtos, i impressoras, f filamentos, o orçamentos, c clientes, e estoque, pc parcelamentos
   "taxas": { "Pix": 0, "Débito": 0.0137, "Crédito 1x": 0.0315, … },
   "config": { "energiaKwh": 0.95, "maoDeObraHora": 25, "horasDia": 24 /* entrega sugerida (1.43.0) */, "falhaPct": 10, "margemPct": 100, "arredondar": "90", "estoqueMinimoG": 200, "metaSobra": 0,
-              "comprador": "Gui" /* compra o material e paga a luz */, "socios": "Gui, Luan, Caique" /* vazio = pessoas do parcelamento da impressora */, "vendedores": "Flavia, Caique, Guilherme" /* 1.52.0 */,
+              "mesaInteira": true /* 1.54.0 */, "credito": false /* 1.54.0 */, "comprador": "Gui" /* compra o material e paga a luz */, "socios": "Gui, Luan, Caique" /* vazio = pessoas do parcelamento da impressora */, "vendedores": "Flavia, Caique, Guilherme" /* 1.52.0 */,
               "guardarPct": 40, "reinvestirPct": 30, "sociosPct": 30, "minReinvestir": 400 /* valor de 4 filamentos (1.17.0) */ },   // dividasPct saiu na 1.13.0
   "insumos": [ { "id" /* u… */, "nome", "marca", "precoUn" /* custo de 1 un */, "precoVenda" /* venda de 1 un (1.30.0, só informativo) */ } ],   // materiais por unidade: chaveiro, ímã, embalagem (1.24.0)
   "insumoMovs": [ { "id", "data", "insumoId", "tipo": "compra" | "inicial" | "perda", "qtd", "valor", "pagoPor" /* "gui" | "empresa" (1.31.0) */ } ],
@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-07, versão 1.53.0)
+## Estado atual (2026-12-08, versão 1.54.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -375,6 +375,9 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Botões "Quem vendeu" (`#vVend`, `chipsVendedor`), obrigatório quando há lista; o último fica lembrado no aparelho (`p3d.vendedor`). Lista de vendas mostra o nome e totais por vendedor (`porVendedor`);
   Resumo › Mês ganhou "🧑‍💼 Vendas por vendedor" (`#tVend`); Excel do mês com a coluna Vendedor. Vendas antigas ficam "Sem vendedor".
 - 1.53.0: vendedor já no orçamento (`orcamentos[].vendedor`, botões `#oVend` com `chipsVendedor(fO,"#oVend")`, obrigatório menos no 📦 Estoque da empresa); `concluirProd` leva para a venda; cartão do orçamento mostra 🧑‍💼.
+- 1.54.0 (regra do dono, "sempre a mesa inteira"): `config.mesaInteira` (padrão ligado, Config › Custos de produção): `qImp(p,q)` arredonda para mesas cheias em `custoItemProd` (preço e custo = mesa cheia em qualquer quantidade; a escada some) e em `tempoInfo` (tempo/filamento da mesa inteira; `tempoInfo(x,true)` = exato, usado no plano);
+  orçamento mostra "🖨️ 1 mesa de N: X para o pedido + Y para o estoque"; 🧩 Plano põe a sobra na mesa e no tempo da fila, ✓ Imprimi já vem com as peças do estoque, e avisa se a mesa não vai cheia para não atrasar.
+  Desligado = regra 1.46–1.53 (arquivo de 1 peça, preço pela quantidade); o código antigo está também na tag git `v1.53.0`. `config.credito` (padrão desligado): crédito fora dos botões da venda, da tabela de preços e das taxas em Config.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -468,3 +471,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.51.0 | 2026-12-07 | Resumo em abas (Mês, Dinheiro do Gui, Caixinhas, Ano): frase do mês, 4 números, cascata com barras e detalhes fechados; Gui com um número por assunto e listas fechadas |
 | 1.52.0 | 2026-12-07 | Vendedor na venda (Flavia, Caique, Guilherme; lista em Config): botões “Quem vendeu”, nome na lista, totais por vendedor no mês e no Resumo, coluna no Excel |
 | 1.53.0 | 2026-12-07 | Vendedor já no orçamento (obrigatório, menos para o Estoque da empresa); a venda vinda da Produção traz o vendedor |
+| 1.54.0 | 2026-12-08 | Sempre a mesa inteira: preço e custo da mesa cheia em qualquer quantidade, sobra para o estoque no orçamento e no plano (chave em Config para voltar; tag git v1.53.0); crédito oculto (chave em Config) |
