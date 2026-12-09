@@ -1,4 +1,4 @@
-# MEMÓRIA DO PROJETO — Painel Impressão 3D
+# MEMÓRIA DO PROJETO — PDV 3D (antes Painel Impressão 3D)
 
 > Arquivo para orientar qualquer IA ou pessoa que for mexer neste projeto. Leia inteiro antes de alterar algo.
 > Pode virar repositório **público**: não coloque aqui dados de clientes, chaves, senhas nem e-mails.
@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-08, versão 1.55.1)
+## Estado atual (2026-12-09, versão 1.56.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -380,6 +380,8 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Desligado = regra 1.46–1.53 (arquivo de 1 peça, preço pela quantidade); o código antigo está também na tag git `v1.53.0`. `config.credito` (padrão desligado): crédito fora dos botões da venda, da tabela de preços e das taxas em Config.
 - 1.55.0: ↩️ Voltar para a produção (`voltarProducao(vendaId)`, `btnVoltarProd`): venda que veio de um pedido sai (com os gastos de Despesas), o pedido volta a `producao`/`pronto`; botão na lista de Vendas e no orçamento Vendido; ↶ Desfazer.
 - 1.55.1: cartão da Fila com só o total de filamento (`gT`, gramas × `qImpX`, a mesa inteira como o tempo); as cores ficam no `title`.
+- 1.56.0: nome do app PDV 3D (`<title>`, manifest `name`/`short_name`, index.html, Excel, boas-vindas; repositório e endereço continuam `impressao-3d`); ✕ Cancelar edição na venda (`#vCancelarTopo`, `modoEdVenda`).
+- Para o dono: escolher um dos 5 modelos de ícone (o atual `icone.svg`/PNGs continua até a escolha).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -476,3 +478,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.54.0 | 2026-12-08 | Sempre a mesa inteira: preço e custo da mesa cheia em qualquer quantidade, sobra para o estoque no orçamento e no plano (chave em Config para voltar; tag git v1.53.0); crédito oculto (chave em Config) |
 | 1.55.0 | 2026-12-08 | ↩️ Voltar para a produção: venda lançada por engano a partir de um pedido sai e o pedido volta para a Fila como Pronto |
 | 1.55.1 | 2026-12-08 | Fila: cartão do pedido com o total de filamento, sem separar por cor |
+| 1.56.0 | 2026-12-09 | Nome passa a PDV 3D; ✕ Cancelar edição na venda (em cima e embaixo do formulário) |

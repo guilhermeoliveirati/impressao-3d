@@ -1,6 +1,6 @@
 {
- "name": "Painel Impressão 3D",
- "short_name": "Impressão 3D",
+ "name": "PDV 3D",
+ "short_name": "PDV 3D",
  "start_url": "painel.html",
  "scope": "./",
  "display": "standalone",

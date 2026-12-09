@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel Impressão 3D</title>
+<title>PDV 3D</title>
 <meta name="theme-color" content="#1d2330">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
@@ -442,7 +442,7 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
 <!-- VENDAS -->
 <section class="sec" id="s-vendas">
   <div class="card">
-    <div class="vtopo"><h2 id="vTitulo">Nova venda</h2></div>
+    <div class="vtopo"><h2 id="vTitulo">Nova venda</h2><button type="button" class="btn sm sec2" id="vCancelarTopo" style="flex:none;white-space:nowrap" hidden>✕ Cancelar edição</button></div>
     <div class="infobox" id="vOrc" hidden style="margin-bottom:12px"></div>
     <form class="f" id="fVenda" autocomplete="off">
       <input type="hidden" name="id">
@@ -914,7 +914,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.55.1";
+const VERSAO="1.56.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1736,10 +1736,12 @@ fV.addEventListener("input",e=>{
 fV.cobrado.addEventListener("input",()=>calcVenda());
 $("#vInfoLinha").onclick=()=>{const box=$("#vInfo");box.hidden=!box.hidden;$("#vInfoBtn").setAttribute("aria-expanded",!box.hidden)};
 function limparVenda(){fV.reset();fV.id.value="";fV.data.value=hoje();fV.metodo.value="Pix";fV.vendedor.value=vendLembrado();cobradoManual=false;edV.set([]);
-  orcEmVenda=null;$("#vOrc").hidden=true;$("#vTitulo").textContent="Nova venda";travarVenda(false);calcVenda()}
+  orcEmVenda=null;$("#vOrc").hidden=true;$("#vTitulo").textContent="Nova venda";travarVenda(false);modoEdVenda(false);calcVenda()}
+// 1.56.0: tocou em Editar sem querer → ✕ Cancelar edição (em cima e embaixo) volta à venda nova sem gravar nada
+const modoEdVenda=b=>{$("#vCancelarTopo").hidden=!b;$("#vCancelar").textContent=b?"✕ Cancelar edição":"Limpar"};
 // itens da venda vinda do orçamento ficam travados: o orçamento já tem produto, quantidade, valor e o filamento do produto
 const travarVenda=b=>{edV.travar(b);$("#vAddItem").hidden=!!b};
-$("#vCancelar").onclick=()=>limparVenda();
+$("#vCancelar").onclick=()=>limparVenda();$("#vCancelarTopo").onclick=()=>limparVenda();
 fV.onsubmit=async e=>{e.preventDefault();
   const L=edV.validos();
   if(!L.length)return avisar("Coloque pelo menos um produto na venda.");
@@ -1872,7 +1874,7 @@ function renderVendas(){
 window.editarVenda=id=>{const v=D.vendas.find(x=>x.id===id);
   fV.id.value=v.id;fV.cliente.value=v.cliente;fV.data.value=v.data;fV.cobrado.value=v.cobrado;fV.frete.value=v.frete||0;fV.metodo.value=v.metodo||"Pix";fV.vendedor.value=v.vendedor||"";
   edV.set(v.itens);orcEmVenda=null;$("#vOrc").hidden=true;travarVenda(D.orcamentos.some(o=>o.vendaId===v.id));fV.recebido.checked=v.recebido!==false;fV.usaEst.checked=(v.itens||[]).some(x=>+x.est>0);
-  cobradoManual=true;$("#vTitulo").textContent="Editando venda de "+v.cliente;calcVenda();scrollTo({top:0,behavior:"smooth"})};
+  cobradoManual=true;$("#vTitulo").textContent="Editando venda de "+v.cliente;modoEdVenda(true);calcVenda();scrollTo({top:0,behavior:"smooth"})};
 window.apagar=async(col,id)=>{
   let msg={estoque:"Apagar esta movimentação do estoque?",vendas:"Apagar esta venda?",despesas:"Apagar esta despesa?",orcamentos:"Apagar este orçamento?",clientes:"Apagar este cliente do cadastro? As vendas e orçamentos continuam com o nome dele.",parcelamentos:"Apagar este parcelamento e todas as marcações de pago?",retiradas:"Apagar esta saída de dinheiro?",insumoMovs:"Apagar esta movimentação?",reembolsos:"Apagar este pagamento ao Gui? As compras voltam a mostrar esse valor como falta."}[col]||"Apagar?";
   if(col==="produtos"){const n=D.vendas.filter(v=>(v.itens||[]).some(x=>x.produtoId===id)).length;
@@ -3080,7 +3082,7 @@ function montarExcel(mes){
     [],["TOTAL","",td_("caixa"),td_("energia"),td_("material"),td_("mao"),td_("gui"),td_("manut"),td_("guardar"),td_("reinvestir"),td_("socios")],
     [],["Parte de cada sócio no mês"],...Sx.map(n=>[n,"",r2(td_("socios")/Sx.length)])],[11,18,12,14,18,14,12,12,12,12,12],[2,3,4,5,6,7,8,9,10]),"Divisão");
   XLSX.utils.book_append_sheet(wb,planilha([[`Resumo ${nomeMes} ${ano}`,""],["Faturamento",s.f],["Custo de produção",s.c],["Taxas de cartão",s.t],["Lucro das vendas",s.l],
-    ["Despesas",td],["Lucro final",s.l-td],["Qtd. vendas",V.length],["Peças vendidas",s.p],[],["Gerado pelo Painel Impressão 3D em "+new Date().toLocaleString("pt-BR"),""]],
+    ["Despesas",td],["Lucro final",s.l-td],["Qtd. vendas",V.length],["Peças vendidas",s.p],[],["Gerado pelo PDV 3D em "+new Date().toLocaleString("pt-BR"),""]],
     [30,16],[]),"Resumo");
   const wR=wb.Sheets.Resumo;for(let i=1;i<=6;i++){const c=wR[XLSX.utils.encode_cell({r:i,c:1})];if(c)c.z='"R$" #,##0.00'}
   return {wb,nome:`${+m} - Impressao 3D - ${nomeMes} ${ano}.xlsx`,n:V.length};
@@ -3608,6 +3610,11 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.56.0",data:"2026-12-09",titulo:"PDV 3D e cancelar edição da venda",itens:[
+    {novo:"O painel agora se chama PDV 3D (nome na aba do navegador e no app instalado).",
+     uso:"Nada muda no uso. No celular, o nome do atalho troca quando o app se atualizar (às vezes só reinstalando)."},
+    {novo:"Editar uma venda agora tem ✕ Cancelar edição, em cima e embaixo do formulário, para quando tocar em Editar sem querer.",
+     uso:"Vendas › Editar › ✕ Cancelar edição: volta para uma venda nova sem mudar nada."}]},
   {v:"1.55.1",data:"2026-12-08",titulo:"Fila: filamento total",itens:[
     {novo:"O cartão do pedido na Fila mostra só o total de filamento (ex.: 🧵 120 g de filamento), sem separar por cor. Com a mesa inteira, conta a mesa toda, como o tempo de impressão.",
      uso:"Produção › Fila: no computador, pare o mouse sobre o total para ver as cores."}]},
@@ -4057,7 +4064,7 @@ const NOVIDADES=[
      uso:"Comece pelo passo a passo: Config › Ajuda › Ver passo a passo."}]}
 ];
 const PASSOS=[
-  {ico:"👋",titulo:"Bem-vindo ao Painel Impressão 3D",texto:`<p>Aqui você descobre <b>quanto custa</b> cada peça que imprime, <b>por quanto vender</b>, lança as <b>vendas</b> e vê o <b>lucro do mês</b>.</p>
+  {ico:"👋",titulo:"Bem-vindo ao PDV 3D",texto:`<p>Aqui você descobre <b>quanto custa</b> cada peça que imprime, <b>por quanto vender</b>, lança as <b>vendas</b> e vê o <b>lucro do mês</b>.</p>
     <p>Tudo fica salvo sozinho no seu Google Drive e aparece igual no computador e no celular.</p><p>Veja em 6 passos como usar.</p>`},
   {ico:"⚙️",titulo:"1. Ajuste seus custos",aba:"config",texto:`<p>Na aba <b>Config</b>, preencha uma vez só:</p><ol>
     <li><b>Energia</b>: o preço do kWh da sua conta de luz.</li>
