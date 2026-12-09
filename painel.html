@@ -6,8 +6,8 @@
 <title>PDV 3D</title>
 <meta name="theme-color" content="#1d2330">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="icon" href="icone.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-192.png?v=2">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
@@ -914,7 +914,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.56.0";
+const VERSAO="1.56.1";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -3610,6 +3610,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.56.1",data:"2026-12-09",titulo:"Ícone novo",itens:[
+    {novo:"Ícone novo do PDV 3D: a impressora em caixa roxa imprimindo “3D”.",
+     uso:"Aparece na aba do navegador na hora. No celular, o atalho pode levar alguns dias para trocar; para trocar já, remova o app e instale de novo pelo Chrome."}]},
   {v:"1.56.0",data:"2026-12-09",titulo:"PDV 3D e cancelar edição da venda",itens:[
     {novo:"O painel agora se chama PDV 3D (nome na aba do navegador e no app instalado).",
      uso:"Nada muda no uso. No celular, o nome do atalho troca quando o app se atualizar (às vezes só reinstalando)."},
