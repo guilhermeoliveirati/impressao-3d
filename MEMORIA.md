@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-09, versão 1.56.1)
+## Estado atual (2026-12-09, versão 1.56.2)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -382,7 +382,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.55.1: cartão da Fila com só o total de filamento (`gT`, gramas × `qImpX`, a mesa inteira como o tempo); as cores ficam no `title`.
 - 1.56.0: nome do app PDV 3D (`<title>`, manifest `name`/`short_name`, index.html, Excel, boas-vindas; repositório e endereço continuam `impressao-3d`); ✕ Cancelar edição na venda (`#vCancelarTopo`, `modoEdVenda`).
 - 2026-12-09: no dados.json, Filamento Branco (f105) acertado para 1.200 g (perda e383 de 521,5 g, "acerto de estoque"); cópia em `backup/`.
-- 1.56.1: ícone novo (caixa roxa da impressora imprimindo "3D", escolhido pelo dono entre vários modelos): `icone.svg`, PNGs 192/512 e maskable gerados pelo Chrome headless; `?v=2` nos ícones do manifest e do `<link>` para o aparelho buscar de novo.
+- 1.56.1: ícone novo (caixa roxa da impressora imprimindo "3D", escolhido pelo dono entre vários modelos): `icone.svg`, PNGs 192/512 e maskable gerados pelo Chrome headless; `?v=N` nos ícones do manifest e do `<link>` para o aparelho buscar de novo (1.56.2: `?v=3`, desenho maior; maskable com escala 0,98, que cabe no círculo seguro do Android).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -481,3 +481,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.55.1 | 2026-12-08 | Fila: cartão do pedido com o total de filamento, sem separar por cor |
 | 1.56.0 | 2026-12-09 | Nome passa a PDV 3D; ✕ Cancelar edição na venda (em cima e embaixo do formulário) |
 | 1.56.1 | 2026-12-09 | Ícone novo: caixa roxa da impressora imprimindo “3D” |
+| 1.56.2 | 2026-12-09 | Ícone maior: desenho 15% maior no ícone normal e quase o dobro da área no maskable (Android); PNG 192 refeito por redução do 512 (o Chrome headless não desenha janela de 192 px) |
