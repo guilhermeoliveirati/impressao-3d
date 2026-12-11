@@ -182,6 +182,10 @@ table.resumo tr.final td{font-size:1.286rem;font-weight:700;border-top:2px solid
 .fatCor{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
 .fatCor select{flex:1;min-width:160px}
 .fatSw{width:22px;height:22px;border-radius:50%;border:1px solid #94a3b8;flex:none}
+.fatEd{display:flex;gap:6px;flex-wrap:wrap;align-items:end;padding:4px 0 8px 28px;border-bottom:1px solid #eef2f7}
+.fatEd label{display:flex;flex-direction:column;font-size:.78rem;color:var(--muted,#64748b);gap:2px}
+.fatEd input{min-height:34px;padding:4px 6px}.fatEd .fn{flex:1 1 150px}.fatEd .fn input{width:100%}.fatEd .fq input{width:70px}
+.fatMini{display:inline-flex;align-items:center;gap:3px;margin-right:6px;font-size:.8rem}.fatMini .fatSw{width:12px;height:12px}
 .fotoBox img{width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--brd)}
 .pcard .det{font-size:.82rem}
 .destinos{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:6px}
@@ -510,7 +514,7 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
         <label style="grid-column:span 2">Nome do produto<input name="nome" required placeholder="ex.: Chaveiro personalizado"></label>
         <label>Categoria<input name="categoria" list="dlCats" placeholder="ex.: Chaveiros"></label>
         <label hidden>Impressora<select name="impressoraId" id="pImp"></select></label><!-- 1.33.0: sempre a Bambu Lab A1 (a primeira de Config) -->
-        <div style="grid-column:1/-1" id="pFat"></div>
+        <div style="grid-column:1/-1" id="pFat"></div><div style="grid-column:1/-1" id="pPlInfo"></div>
         <div style="grid-column:1/-1" id="pUmBox"><div id="pUmFat"></div><div id="pUmInfo"></div></div>
         <label title="Do fatiador: “Tempo total” da mesa inteira (todas as peças da impressão)">⏱️ Tempo total (fatiador)<input name="tempoTotal" placeholder="ex.: 21h23m" autocomplete="off"></label>
         <label title="Quantas peças saem de uma impressão (mesa cheia)">Peças por impressão<input name="unidades" type="number" step="1" min="1" value="1"></label>
@@ -914,7 +918,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.56.2";
+const VERSAO="1.57.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1217,7 +1221,7 @@ function custoProduto(p,pk=precoKgDe){ // pk: preço do kg de cada filamento (pa
   const maquina=h*((+imp.valor||0)/Math.max(1,+imp.vidaUtilH||1)+(+imp.manutHora||0));
   const falhaPct=p.falhaPct??C.falhaPct;
   const falha=(fil+energia+maquina)*falhaPct/100;
-  const limpa=+(C.limparMesaMin??10)||0, maoMin=(+p.maoMin||0)+limpa; // 1.50.0: limpar a placa a cada mesa (Config, padrão 10 min)
+  const limpa=(+(C.limparMesaMin??10)||0)*Math.max(1,placasDe(p)?.length||1), maoMin=(+p.maoMin||0)+limpa; // 1.57.0: × placas da peça montada // 1.50.0: limpar a placa a cada mesa (Config, padrão 10 min)
   const mao=maoMin/60*C.maoDeObraHora;
   const insumos=custoInsumos(p), extras=(+p.extras||0)+insumos; // extras por peça + materiais por unidade (1.24.0)
   const impressao=fil+energia+maquina+falha+mao;
@@ -1389,18 +1393,23 @@ function rowsFil(){
     ${prodFil.length>1?`<button type="button" class="btn sm del" data-rm="${i}" title="Tirar este material">✕</button>`:""}</div>`}).join("");
 }
 const atualizaFil=e=>{const el=e.target;if(el.dataset.k==null)return;const x=prodFil[el.dataset.i];
-  if(filamentoDe(x.id))prodArq=null; // 1.46.0: mexeu no filamento → não é mais o do arquivo
+  if(filamentoDe(x.id)){prodArq=null;prodPlacas=null} // 1.46.0: mexeu no filamento → não é mais o do arquivo
   if(el.dataset.k==="q")x.q=+el.value||0;else{x.id=el.value;if(e.type==="change")rowsFil()}calcProduto()}; // 1.45.1: o "input" já trocava o id antes do "change", e a unidade (g/un) não se atualizava
 $("#pFil").addEventListener("input",atualizaFil);
 $("#pFil").addEventListener("change",atualizaFil);
-$("#pFil").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;if(filamentoDe(prodFil[+i]?.id))prodArq=null;prodFil.splice(+i,1);rowsFil();calcProduto()});
+$("#pFil").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;if(filamentoDe(prodFil[+i]?.id)){prodArq=null;prodPlacas=null}prodFil.splice(+i,1);rowsFil();calcProduto()});
 $("#pAddFil").onclick=()=>{prodFil.push({id:"",q:0});rowsFil();calcProduto()};
-fatiador($("#pFat"),({min,mat,foto,nome})=>{fP.tempoTotal.value=fmtHMS(min);prodArq=nome||"arquivo";
+fatiador($("#pFat"),({min,mat,foto,nome,pecas,placas})=>{fP.tempoTotal.value=fmtHMS(min);prodArq=nome||"arquivo";
+  if(pecas)fP.unidades.value=pecas;prodPlacas=placas||null;
   prodFil=[...mat.map(m=>({id:m.id,q:m.g})),...prodFil.filter(x=>insumoDe(x.id))];rowsFil();
-  if(foto){prodFoto=foto;mostrarFoto()}calcProduto();fP.unidades.focus()},true,"📂 Arquivo da mesa cheia (.gcode.3mf)","tempo e gramas da mesa; as peças por impressão você informa");
+  if(foto){prodFoto=foto;mostrarFoto()}calcProduto();fP.unidades.focus()},true,"📂 Arquivo da mesa cheia (.gcode.3mf)","tempo, gramas e peças de cada placa: confira antes de usar",{porPlaca:true});
 /* 1.46.0: arquivo de 1 peça sozinha (opcional): o orçamento de menos peças que a mesa usa o custo real, não o da mesa ÷ peças.
    prodArq = nome do arquivo da mesa (some se digitar tempo ou gramas); prodUm = {min, fil:[{filamentoId,g}] de 1 peça, arq}. */
-let prodArq=null,prodUm=null;
+let prodArq=null,prodUm=null,prodPlacas=null; // 1.57.0: prodPlacas = placas do arquivo (peça montada de partes)
+function mostrarPlacas(){const el=$("#pPlInfo");if(!el)return;const P=prodPlacas;
+  el.innerHTML=P?`<div class="calc" style="margin-top:6px">🧩 <b>${P.length} placas por mesa</b> (peça montada): ${P.map(pl=>`${esc(pl.nome)} ${num(pl.pecas,0)}${+pl.porUn>1?` (${num(pl.porUn,0)} por peça)`:""}`).join(" · ")}
+    <br><small class="muted">O plano de impressão da Fila mostra cada placa separada. <a href="#" data-plrm>tirar as placas</a></small></div>`:""}
+$("#pPlInfo").addEventListener("click",e=>{if(e.target.dataset.plrm!=null){e.preventDefault();prodPlacas=null;mostrarPlacas()}});
 fatiador($("#pUmFat"),({min,mat,nome})=>{prodUm={min:r4(min),fil:mat.filter(m=>filamentoDe(m.id)).map(m=>({filamentoId:m.id,g:r2(m.g)})),arq:nome||"arquivo"};calcProduto()},
   false,"📂 Arquivo de 1 peça sozinha (opcional)","exporte também só 1 peça: o orçamento de poucas peças fica com o custo certo");
 $("#pUmInfo").addEventListener("click",e=>{if(e.target.dataset.umrm!=null){prodUm=null;calcProduto()}});
@@ -1428,7 +1437,7 @@ function lerProduto(){
     insumos:prodFil.filter(x=>insumoDe(x.id)&&x.q>0).map(x=>({insumoId:x.id,qtd:r4(x.q/unForm())})),obs:D.produtos.find(x=>x.id===fP.id.value)?.obs||"",
     minPronto:fP.minPronto.value===""?null:Math.max(0,Math.round(+fP.minPronto.value)), // 1.40.0: aviso de peças prontas
     tamanho:fP.tamanho.value.trim(),espessura:fP.espessura.value.trim(),detalhes:D.produtos.find(x=>x.id===fP.id.value)?.detalhes||"",...(prodFoto?{foto:prodFoto}:{}),
-    ...(prodArq?{arq:prodArq}:{}),...(prodUm?{um:prodUm}:{})}; // 1.46.0: arq = mesa lida do arquivo; um = 1 peça sozinha
+    ...(prodArq?{arq:prodArq}:{}),...(prodUm?{um:prodUm}:{}),...(prodPlacas?{placas:prodPlacas}:{})}; // 1.46.0: arq = mesa lida do arquivo; um = 1 peça sozinha
 }
 // 1.48.0: preço no canal para receber o mesmo que no Pix: (preço + fixo) ÷ (1 − taxa)
 const precoCanal=(base,k)=>{const t=Math.min(0.95,(+k.pct||0)/100);return r2(arredondar((base+(+k.fixo||0))/(1-t)))};
@@ -1446,7 +1455,7 @@ function precosPorPagamento(base){
   return["Pix","Débito","Crédito 1x","Crédito 3x","Crédito 6x","Crédito 10x"].filter(m=>D.taxas[m]!=null&&(aceitaCredito()||!m.startsWith("Crédito")))
     .map(m=>({m,taxa:D.taxas[m],preco:D.taxas[m]?r2(arredondar(base/(1-D.taxas[m]))):base}));
 }
-function calcProduto(){
+function calcProduto(){mostrarPlacas();
   const p=lerProduto(), c=custoProduto(p), sug=precoSugerido(p,c), preco=p.precoVenda??sug, lucro=preco-c.unit;
   fP.precoVenda.placeholder="sugerido "+brl(sug);
   fP.falhaPct.placeholder="padrão "+D.config.falhaPct+"%";
@@ -1487,7 +1496,7 @@ function calcProduto(){
       (D.config.canais||[]).filter(k=>k.nome).map(k=>`<tr><td>🛍️ ${esc(k.nome)}</td><td class="n muted">${pct((+k.pct||0)/100)}${+k.fixo?` + ${brl(+k.fixo)}`:""}</td><td class="n"><b>${brl(precoCanal(preco,k))}</b></td></tr>`).join("")}</table>
     ${(D.config.canais||[]).length?"":`<p class="muted" style="font-size:.82rem">Vende na Shopee ou no Mercado Livre? Cadastre a taxa em Config › 🛍️ Canais de venda e o preço de cada canal aparece aqui.</p>`}`;
 }
-fP.addEventListener("input",e=>{if(e.target===fP.tempoTotal)prodArq=null;calcProduto()});
+fP.addEventListener("input",e=>{if(e.target===fP.tempoTotal){prodArq=null;prodPlacas=null}calcProduto()});
 fP.addEventListener("change",e=>{const el=e.target;if((el.name==="tempoTotal"||el.name==="maoMin")&&el.value.trim()&&!(lerMin(el.value)>0))status("não entendi o tempo “"+el.value+"”: use como o fatiador mostra, ex.: 8m9s",true)});
 fP.addEventListener("change",calcProduto);
 /* Foto do produto (1.18.0): reduzida no aparelho para até 600 px (JPEG) e guardada como texto (data URL) no próprio produto. */
@@ -1510,7 +1519,7 @@ window.enviarProd=async id=>{const p=D.produtos.find(x=>x.id===id);if(!p)return;
     if(navigator.canShare({files:[f]})){await navigator.share({files:[f],text:txt});return}}catch(e){if(e.name==="AbortError")return}}
   window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank")};
 function limparProduto(){
-  fP.reset();fP.id.value="";prodFoto=null;prodArq=null;prodUm=null;mostrarFoto();
+  fP.reset();fP.id.value="";prodFoto=null;prodArq=null;prodUm=null;prodPlacas=null;mostrarFoto();
   $("#pImp").innerHTML=D.impressoras.map(i=>`<option value="${i.id}">${esc(i.nome)}</option>`).join("")||'<option value="">(cadastre em Config)</option>';
   prodFil=[{id:D.filamentos[0]?.id||"",q:0}];
   $("#pTitulo").textContent="🧮 Novo produto";rowsFil();calcProduto();
@@ -1549,7 +1558,7 @@ function carregarProduto(p,copia){
   {const un=Math.max(1,Math.round(+q.unidades||1)); // mostra os materiais da mesa inteira (1 peça × peças por impressão)
    prodFil=[...(q.filamentos||[]).map(f=>({id:f.filamentoId,q:r2(f.g*un)})),...(p.insumos||[]).map(x=>({id:x.insumoId,q:r2(x.qtd*un)}))]}
   if(!prodFil.length)prodFil=[{id:D.filamentos[0]?.id||"",q:0}];
-  prodFoto=p.foto||null;mostrarFoto();prodArq=p.arq||null;prodUm=p.um?JSON.parse(JSON.stringify(p.um)):null;
+  prodFoto=p.foto||null;mostrarFoto();prodArq=p.arq||null;prodUm=p.um?JSON.parse(JSON.stringify(p.um)):null;prodPlacas=p.placas?JSON.parse(JSON.stringify(p.placas)):null;
   $("#pTitulo").textContent=copia?"🧮 Novo produto (cópia)":"✏️ Editando "+p.nome;
   $("#pCancelar").textContent=copia?"✕ Cancelar":"✕ Cancelar edição";$("#pCancelarTopo").hidden=false;$("#pLado").hidden=false;
   fP.pecasEst.value=copia?"":Math.max(0,pecasProntas()[p.id]||0)||"";
@@ -1582,7 +1591,7 @@ function renderProdutos(){
   const L=B.filter(F[filtroProd][1]);
   $("#pLista").innerHTML=L.length?L.map(p=>{const c=custoProduto(p),pr=precoDe(p),l=pr-c.unit,um=!mesaInteira()&&temUm(p,c)&&custoQtd(p,1);return`<div class="pcard">
     ${p.foto?`<img class="foto" src="${p.foto}" alt="${esc(p.nome)}" onclick="verFoto('${p.id}')" loading="lazy">`:""}
-    <div class="l1"><b>${esc(p.nome)}</b>${p.categoria?`<span class="tag">${esc(p.categoria)}</span>`:""}${p.arq?`<span class="tag ok" title="Tempo e gramas da mesa lidos do arquivo do fatiador: ${esc(p.arq)}">📂 arquivo</span>`:""}${um?`<span class="tag ok" title="Tem o arquivo de 1 peça sozinha: ${esc(p.um.arq||"")}">📂 1 peça</span>`:""}${PE[p.id]>0?`<span class="tag ok" title="Peças prontas em estoque (custo real da produção)">📦 ${num(PE[p.id],0)} prontas · ${brl(custoPronto(p.id))} cada</span>`:""}${+p.minPronto>0&&(PE[p.id]||0)<+p.minPronto?`<span class="tag aberto" title="Abaixo do mínimo de peças prontas">🔔 produzir: tem ${num(Math.max(0,PE[p.id]||0),0)} de ${num(p.minPronto,0)}</span>`:""}${(p.filamentos||[]).some(f=>!filamentoDe(f.filamentoId))?'<span class="tag aberto" title="O filamento deste produto foi apagado: o custo do filamento está saindo R$ 0">⚠️ filamento apagado: toque em Editar e escolha de novo</span>':""}</div>
+    <div class="l1"><b>${esc(p.nome)}</b>${p.categoria?`<span class="tag">${esc(p.categoria)}</span>`:""}${p.arq?`<span class="tag ok" title="Tempo e gramas da mesa lidos do arquivo do fatiador: ${esc(p.arq)}">📂 arquivo</span>`:""}${placasDe(p)?`<span class="tag ok" title="${esc(p.placas.map(pl=>pl.nome).join(" · "))}">🧩 ${p.placas.length} placas</span>`:""}${um?`<span class="tag ok" title="Tem o arquivo de 1 peça sozinha: ${esc(p.um.arq||"")}">📂 1 peça</span>`:""}${PE[p.id]>0?`<span class="tag ok" title="Peças prontas em estoque (custo real da produção)">📦 ${num(PE[p.id],0)} prontas · ${brl(custoPronto(p.id))} cada</span>`:""}${+p.minPronto>0&&(PE[p.id]||0)<+p.minPronto?`<span class="tag aberto" title="Abaixo do mínimo de peças prontas">🔔 produzir: tem ${num(Math.max(0,PE[p.id]||0),0)} de ${num(p.minPronto,0)}</span>`:""}${(p.filamentos||[]).some(f=>!filamentoDe(f.filamentoId))?'<span class="tag aberto" title="O filamento deste produto foi apagado: o custo do filamento está saindo R$ 0">⚠️ filamento apagado: toque em Editar e escolha de novo</span>':""}</div>
     <div class="l3">${fmtTempo(c.horas)} · ${num(c.gramas)} g${(p.insumos||[]).filter(x=>insumoDe(x.insumoId)).map(x=>` · ${num(x.qtd,0)} ${esc(insumoDe(x.insumoId).nome)}`).join("")}${c.un>1?` · ${c.un} por impressão`:""}</div>
     <div class="nums"><div><small>Custo${c.un>1?" cada (mesa cheia)":""}</small><b>${brl(c.unit)}</b></div><div><small>Preço${p.precoVenda==null?" sug.":""}</small><b>${brl(pr)}</b></div><div><small>Lucro</small><b class="${l>=0?"lucro":"taxa"}">${brl(l)}</b></div></div>
     ${c.un>1?`<div class="l3">🧊 Mesa com ${c.un}: custo <b>${brl(c.unit*c.un)}</b> · venda <b>${brl(pr*c.un)}</b> · lucro <b class="${l>=0?"lucro":"taxa"}">${brl(l*c.un)}</b> · ${num(c.gramas/c.un,1)} g por peça</div>`:""}
@@ -2014,7 +2023,8 @@ fO.onsubmit=e=>{e.preventDefault();
   const vp=voltaProd; // veio da Produção (✏️ Editar): volta para lá
   // ...ant mantém o que não está no formulário (etapa, ordem, sinal, data de aprovação)
   const o={...(ant||{}),id:fO.id.value||novoId("o"),data:fO.data.value,prazo:fO.prazo.value,cliente:cli.nome,clienteId:cli.id,validade:Math.max(1,Math.round(+fO.validade.value||7)),
-    itens:L.map((x,i)=>({...(ant?.itens?.[i]?.feito>0&&ant.itens[i].produtoId===(x.produtoId||null)?{feito:Math.min(+ant.itens[i].feito,+x.qtd||1)}:{}),produtoId:x.produtoId||null,nome:x.nome.trim(),qtd:+x.qtd||1,preco:r2(x.preco),custo:r2(x.custo),...(matDoItem(x).length?{mat:matDoItem(x)}:{}),...(insGravar(x).length?{ins:insGravar(x)}:{}),...(x.insumoId?{insumoId:x.insumoId}:{}),...(x.detalhe?{detalhe:x.detalhe}:{})})),
+    itens:L.map((x,i)=>({...(ant?.itens?.[i]?.feito>0&&ant.itens[i].produtoId===(x.produtoId||null)?{feito:Math.min(+ant.itens[i].feito,+x.qtd||1)}:{}),
+      ...(ant?.itens?.[i]?.feitoPl&&ant.itens[i].produtoId===(x.produtoId||null)?{feitoPl:Object.fromEntries(Object.entries(ant.itens[i].feitoPl).map(([k,v])=>[k,Math.min(+v,+x.qtd||1)]))}:{}),produtoId:x.produtoId||null,nome:x.nome.trim(),qtd:+x.qtd||1,preco:r2(x.preco),custo:r2(x.custo),...(matDoItem(x).length?{mat:matDoItem(x)}:{}),...(insGravar(x).length?{ins:insGravar(x)}:{}),...(x.insumoId?{insumoId:x.insumoId}:{}),...(x.detalhe?{detalhe:x.detalhe}:{})})),
     frete:r2(fO.frete.value),valor:r2(fO.valor.value),custo,obs:fO.obs.value.trim(),status:ant?.status||"aberto",vendaId:ant?.vendaId||null};
   if(cli.id!==CLI_EST&&fO.vendedor.value){o.vendedor=fO.vendedor.value;LS.set("vendedor",o.vendedor)}else delete o.vendedor;
   const i=D.orcamentos.findIndex(x=>x.id===o.id);i>=0?D.orcamentos[i]=o:D.orcamentos.push(o);
@@ -2161,8 +2171,9 @@ async function lerFatiadorArq(arq){
   if(!x)throw new Error("Este arquivo não tem placas fatiadas. No Bambu Studio: Fatiar todas as placas e Exportar › Exportar todo o arquivo fatiado (.gcode.3mf).");
   const doc=new DOMParser().parseFromString(new TextDecoder().decode(x),"text/xml");
   const placas=[...doc.querySelectorAll("plate")].map(pl=>{const m=k=>pl.querySelector(`metadata[key="${k}"]`)?.getAttribute("value");
-    const nomes=[...new Set([...pl.querySelectorAll("object")].map(o=>(o.getAttribute("name")||"").replace(/\.(stl|3mf|obj|step|stp)$/i,"")))].filter(Boolean);
-    return{n:+m("index")||0,seg:+m("prediction")||0,peso:+m("weight")||0,nomes,
+    const ob=[...pl.querySelectorAll("object")].filter(o=>o.getAttribute("skipped")!=="true"); // 1.57.0: cada objeto da placa é uma peça
+    const nomes=[...new Set(ob.map(o=>(o.getAttribute("name")||"").replace(/\.(stl|3mf|obj|step|stp)/ig,"").replace(/(\s+\d+)+$/,"").trim()))].filter(Boolean);
+    return{n:+m("index")||0,seg:+m("prediction")||0,peso:+m("weight")||0,nomes,pecas:ob.length||1,
       fil:[...pl.querySelectorAll("filament")].map(f=>({cor:(f.getAttribute("color")||"#999999").slice(0,7).toUpperCase(),g:+f.getAttribute("used_g")||0,tipo:f.getAttribute("type")||""})).filter(f=>f.g>0)}})
     .filter(p=>p.seg>0||p.fil.length);
   if(!placas.length)throw new Error("Nenhuma placa fatiada no arquivo. Fatie todas as placas antes de exportar.");
@@ -2173,16 +2184,24 @@ const rgbDe=h=>{h=String(h||"").replace("#","");return h.length>=6?[0,2,4].map(i
 const filDaCor=hex=>{const lem=(LS.get("corMat")||{})[hex];if(lem&&filamentoDe(lem))return lem;
   const a=rgbDe(hex);let melhor="",d0=1e9;D.filamentos.forEach(f=>{const b=rgbDe(corDe(f)),d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<d0){d0=d;melhor=f.id}});return melhor};
 /* Monta o botão e a conferência dentro de "box". aplicar({min, mat:[{id,g}], foto}) recebe os números das placas marcadas. */
-function fatiador(box,aplicar,comFoto,rotulo,dica){
+/* 1.57.0: opc.porPlaca (Produtos): cada placa com nome da parte, peças na placa (contadas do arquivo) e quantas entram em 1 peça;
+   "partes" = cada placa é uma parte da peça (montar) → a mesa completa faz o menor número; "iguais" = somar as peças. */
+function fatiador(box,aplicar,comFoto,rotulo,dica,opc){
   box.innerHTML=`<label class="btn sm sec2" style="cursor:pointer">${rotulo||"📂 Ler arquivo do fatiador (.gcode.3mf)"}<input type="file" accept=".3mf" hidden></label>
     <span class="muted" style="font-size:.85rem"> ${dica||"preenche tempo e gramas; as peças você informa"}</span><div class="fatRes"></div>`;
   const res=box.querySelector(".fatRes");let placas=[],urls=[],arqNome="";
   const limpa=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[];res.innerHTML=""};
   const marcadas=()=>placas.filter((p,i)=>res.querySelector(`[data-fpl="${i}"]`)?.checked);
+  const vi=(k,i,d)=>{const e=res.querySelector(`[data-${k}="${i}"]`);return e?e.value:d},pcs=i=>Math.max(1,Math.round(+vi("fpc",i,placas[i].pecas)||1)),
+    por=i=>Math.max(1,Math.round(+vi("fpor",i,1)||1)),modo=()=>res.querySelector("[data-fmodo]")?.value||"iguais",
+    idx=()=>placas.map((p,i)=>i).filter(i=>res.querySelector(`[data-fpl="${i}"]`)?.checked),
+    fazem=()=>{const I=idx();if(!I.length)return 0;const k=I.map(i=>Math.floor(pcs(i)/por(i)));return modo()==="partes"&&I.length>1?Math.min(...k):soma(k,v=>v)};
   const gg=g=>num(g,2)+" g",conta=()=>{const L=marcadas(),cores={};L.forEach(p=>p.fil.forEach(f=>{cores[f.cor]=(cores[f.cor]||0)+f.g}));
     const ant={};res.querySelectorAll("[data-fcor]").forEach(s=>ant[s.dataset.fcor]=s.value);
     res.querySelector(".fatTot").innerHTML=`⏱️ Tempo total <b>${fmtHMS(soma(L,p=>p.seg)/60)}</b> · 🧵 Filamento total <b>${gg(soma(L,p=>p.peso)||soma(Object.values(cores),g=>g))}</b>`+
-      (L.length?"":` <span class="taxa">marque pelo menos uma placa</span>`);
+      (L.length?"":` <span class="taxa">marque pelo menos uma placa</span>`)+
+      (opc?.porPlaca&&L.length?`<br>🧩 Cada mesa completa faz <b>${num(fazem(),0)}</b> peça${fazem()===1?"":"s"}${modo()==="partes"&&L.length>1?` <span class="muted">(${L.length} placas, uma de cada parte)</span>`:""}`+
+        (fazem()<1?` <span class="taxa">confira as peças</span>`:""):"");
     res.querySelector(".fatCores").innerHTML=Object.entries(cores).map(([c,g])=>{const sel=ant[c]??filDaCor(c);return`<div class="fatCor"><span class="fatSw" style="background:${c}" title="${c}"></span>
       <b style="min-width:70px">${gg(g)}</b><select data-fcor="${c}" aria-label="Filamento da cor ${c}">${sel?"":'<option value="" selected>⚠️ escolha o filamento</option>'}${
       D.filamentos.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${esc(nomeFil(f))}</option>`).join("")}</select></div>`}).join("")};
@@ -2192,14 +2211,21 @@ function fatiador(box,aplicar,comFoto,rotulo,dica){
     placas.forEach(p=>{if(p.img){p.url=URL.createObjectURL(p.img);urls.push(p.url)}});
     res.innerHTML=`<b>📂 ${esc(a.name)}</b> <span class="muted">· ${placas.length} placa${placas.length>1?"s":""}</span>
       ${placas.map((p,i)=>`<label class="fatPl"><input type="checkbox" data-fpl="${i}" checked style="width:20px;height:20px;min-height:0;flex:none">
-        ${p.url?`<img src="${p.url}" alt="">`:""}<span style="flex:1;min-width:0">Placa ${p.n} · ${fmtHMS(p.seg/60)} · ${gg(p.peso)}${p.nomes.length?`<br><small class="muted">${esc(p.nomes.join(", "))}</small>`:""}</span></label>`).join("")}
+        ${p.url?`<img src="${p.url}" alt="">`:""}<span style="flex:1;min-width:0">Placa ${p.n} · ${fmtHMS(p.seg/60)} · ${gg(p.peso)}${p.nomes.length?`<br><small class="muted">${esc(p.nomes.join(", "))}</small>`:""}
+        ${opc?.porPlaca?`<br>${p.fil.map(f=>`<span class="fatMini"><span class="fatSw" style="background:${f.cor}"></span>${gg(f.g)}</span>`).join("")}`:""}</span></label>
+        ${opc?.porPlaca?`<div class="fatEd"><label class="fn">Nome da parte<input data-fnome="${i}" value="${esc(p.nomes.length===1?p.nomes[0]:"Placa "+p.n)}"></label>
+          <label class="fq">Peças na placa<input data-fpc="${i}" type="number" min="1" step="1" value="${p.pecas}"></label>
+          <label class="fq" title="Quantas desta parte vão em 1 peça pronta (ex.: 2 braços iguais = 2)">Em 1 peça<input data-fpor="${i}" type="number" min="1" step="1" value="1"></label></div>`:""}`).join("")}
+      ${opc?.porPlaca&&placas.length>1?`<label style="margin-top:6px;display:block">As placas são<select data-fmodo style="width:100%">
+        <option value="partes"${new Set(placas.map(p=>p.nomes.join("|"))).size>1?" selected":""}>partes diferentes de uma peça (imprimo todas e monto)</option>
+        <option value="iguais"${new Set(placas.map(p=>p.nomes.join("|"))).size>1?"":" selected"}>as mesmas peças (somar as peças)</option></select></label>`:""}
       <p class="fatTot" style="margin:8px 0 4px"></p>
       <div class="fatCores"></div>
       ${comFoto&&placas.some(p=>p.img)?`<label class="fatPl" style="border:0"><input type="checkbox" data-ffoto style="width:20px;height:20px;min-height:0;flex:none"> Usar a imagem da placa como foto do produto</label>`:""}
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-fok>✓ Usar estes números</button><button type="button" class="btn sm sec2" data-fno>Cancelar</button></div>`;
     conta()};
-  res.addEventListener("change",e=>{e.stopPropagation();if(e.target.dataset.fpl!=null)conta()});
-  res.addEventListener("input",e=>e.stopPropagation());
+  res.addEventListener("change",e=>{e.stopPropagation();const d=e.target.dataset;if(d.fpl!=null||d.fmodo!=null||d.fpc!=null||d.fpor!=null)conta()});
+  res.addEventListener("input",e=>{e.stopPropagation();const d=e.target.dataset;if(d.fpc!=null||d.fpor!=null)conta()});
   res.addEventListener("click",async e=>{
     if(e.target.dataset.fno!=null)return limpa();
     if(e.target.dataset.fok==null)return;
@@ -2210,7 +2236,12 @@ function fatiador(box,aplicar,comFoto,rotulo,dica){
     LS.set("corMat",lem);
     let foto=null;const pf=L.find(p=>p.img);
     if(res.querySelector("[data-ffoto]")?.checked&&pf)try{foto=await reduzirFoto(pf.img)}catch{}
-    aplicar({min:soma(L,p=>p.seg)/60,mat:Object.entries(porId).map(([id,g])=>({id,g})),foto,nome:arqNome});
+    let pecas=null,pls=null;
+    if(opc?.porPlaca){pecas=fazem();if(pecas<1)return avisar("Confira as peças de cada placa: a mesa completa precisa fazer pelo menos 1 peça.");
+      const I=idx();if(modo()==="partes"&&I.length>1)pls=I.map(i=>{const p=placas[i],g={};
+        p.fil.forEach(f=>{const id=res.querySelector(`[data-fcor="${f.cor}"]`)?.value;if(id)g[id]=(g[id]||0)+f.g});
+        return{n:p.n,nome:String(vi("fnome",i,"")).trim()||"Placa "+p.n,pecas:pcs(i),porUn:por(i),min:r4(p.seg/60),fil:Object.entries(g).map(([filamentoId,q])=>({filamentoId,g:r2(q)}))}})}
+    aplicar({min:soma(L,p=>p.seg)/60,mat:Object.entries(porId).map(([id,g])=>({id,g})),foto,nome:arqNome,pecas,placas:pls});
     limpa();status("números do fatiador preenchidos: confira as peças")})}
 let regMat=[];
 window.registrarProducao=pid=>{
@@ -2358,10 +2389,20 @@ function ddhhmm(h){const m=Math.round((+h||0)*60),p=n=>String(n).padStart(2,"0")
 function usoProntas(itens,PE){return itens.map(x=>{const t=Math.max(0,PE[x.produtoId]||0),u=x.produtoId?Math.min(Math.max(0,(+x.qtd||0)-(+x.feito||0)),t):0;if(u)PE[x.produtoId]=t-u;return u})}
 // 1.49.0: o que ainda falta imprimir de um item = qtd − peças prontas reservadas − já impressas pelo plano (x.feito)
 function faltaItem(x,u){return Math.max(0,(+x.qtd||0)-(+u||0)-(+x.feito||0))}
+/* 1.57.0: peça montada de partes impressas em placas diferentes (produto.placas, lido do arquivo do fatiador).
+   x.feitoPl = {placa: peças já impressas daquela parte}; x.feito = o menor (peças completas). */
+function placasDe(p){return p&&Array.isArray(p.placas)&&p.placas.length>1?p.placas:null}
+const capPl=pl=>Math.max(1,Math.floor((+pl.pecas||1)/Math.max(1,+pl.porUn||1)));
+const restoPl=(x,u,pl)=>Math.max(0,(+x.qtd||0)-(+u||0)-(+(x.feitoPl||{})[pl.n]||0));
+// horas de uma placa para q peças: placas × (tempo + limpar a placa) + trabalho manual; cheia = sempre a placa inteira
+function hPlaca(p,pl,q,cheia){if(!(q>0))return 0;const N=capPl(pl),m=Math.ceil(q/N),lim=+(D.config.limparMesaMin??10)||0,
+  t=cheia||q>=N?m*(+pl.min||0):(+pl.min||0)*q/N,mao=(+p.maoMin||0)/Math.max(1,Math.round(+p.unidades||1))/placasDe(p).length*q;return(t+m*lim+mao)/60}
+function hItemFalta(x,u){const p=x.produtoId&&D.produtos.find(q=>q.id===x.produtoId),P=placasDe(p);
+  return P?soma(P,pl=>hPlaca(p,pl,restoPl(x,u,pl),mesaInteira())):hImprimir(x,faltaItem(x,u))}
 function reservaProntas(exceto){const PE={...pecasProntas()},res={};
   filaProd().forEach(o=>{if(o.id!==exceto&&!ehEstoqueOrc(o))res[o.id]=usoProntas(o.itens||[],PE)});return{livre:PE,res}}
 function hImprimir(x,q,exato){return q>0?(tempoInfo({...x,qtd:q},exato)?.h||0):0}
-function hPedido(o,u){return(o.itens||[]).reduce((s,x,i)=>s+hImprimir(x,faltaItem(x,(u||[])[i])),0)}
+function hPedido(o,u){return(o.itens||[]).reduce((s,x,i)=>s+hItemFalta(x,(u||[])[i]),0)}
 // horas que faltam imprimir na fila (pedidos que ainda não estão prontos), sem as peças prontas
 function horasFila(exceto){const {res}=reservaProntas(exceto);return soma(filaProd().filter(o=>o.id!==exceto&&o.etapa!=="pronto"),o=>hPedido(o,res[o.id]))}
 function maisDias(n){const d=new Date(hoje()+"T12:00");d.setDate(d.getDate()+n);return d.toLocaleDateString("sv-SE")}
@@ -2393,14 +2434,18 @@ function renderAgenda(){const A=agendaFila(),el=$("#prAgenda");el.hidden=!A.leng
    desde que o 1º pedido não passe do "Entregar até" (cada peça a mais soma tempo). Se atrasaria, junta só o que cabe no prazo;
    se o 1º já não dá no prazo, faz só o dele. Sobrando lugar na mesa (e sem atrasar), sugere completar com peças para o estoque.
    ✓ Imprimi grava x.feito nos itens dos pedidos; o pedido completo vai para "Pronto". Só pedidos de clientes (lotes do estoque têm o ✓ Terminou). */
-function planoImpressao(){const {res}=reservaProntas(),agora=Date.now(),J=[],hq=(pid,q)=>q>0?hImprimir({produtoId:pid},q,true):0,mi=mesaInteira();
-  const R=filaProd().filter(o=>!ehEstoqueOrc(o)&&o.etapa!=="pronto").map(o=>({o,it:(o.itens||[]).map((x,i)=>({x,i,pid:x.produtoId,
-    r:x.produtoId&&D.produtos.some(p=>p.id===x.produtoId)?faltaItem(x,(res[o.id]||[])[i]):0}))}));
+function planoImpressao(){const {res}=reservaProntas(),agora=Date.now(),J=[],mi=mesaInteira(),K={};
+  // 1.57.0: peça montada vira uma linha por placa (chave "produto|placa"); o resto continua por produto
+  const hq=(key,q)=>{if(!(q>0))return 0;const k=K[key];return k.pl?hPlaca(k.p,k.pl,q,mi):hImprimir({produtoId:k.p.id},q,true)};
+  const R=filaProd().filter(o=>!ehEstoqueOrc(o)&&o.etapa!=="pronto").map(o=>({o,it:(o.itens||[]).flatMap((x,i)=>{
+    const p=x.produtoId&&D.produtos.find(q=>q.id===x.produtoId),u=(res[o.id]||[])[i];if(!p)return[];const P=placasDe(p);
+    if(!P){K[p.id]={p};return[{x,i,pid:p.id,p,r:faltaItem(x,u)}]}
+    return P.map(pl=>{const key=p.id+"|"+pl.n;K[key]={p,pl};return{x,i,pid:key,p,pl,r:restoPl(x,u,pl)}})})}));
   const resto=po=>po.it.filter(y=>y.r>0),porProd=po=>{const g={};resto(po).forEach(y=>g[y.pid]=(g[y.pid]||0)+y.r);return g};
   let t=agora;
   for(let k=0;k<R.length&&J.length<40;k++){const po=R[k];
     while(resto(po).length&&J.length<40){
-      const pid=resto(po)[0].pid,p=D.produtos.find(q=>q.id===pid),N=Math.max(1,Math.round(custoProduto(p).un||1)),G=porProd(po);
+      const y0=resto(po)[0],pid=y0.pid,p=y0.p,pl=y0.pl,N=pl?capPl(pl):Math.max(1,Math.round(custoProduto(p).un||1)),G=porProd(po);
       const base=Math.min(N,G[pid]),cap=N-base;
       // horas do resto deste pedido, fora esta mesa
       const hOut=Object.entries(G).reduce((s,[id,q])=>s+(id===pid?hq(id,q-base):hq(id,q)),0);
@@ -2414,37 +2459,43 @@ function planoImpressao(){const {res}=reservaProntas(),agora=Date.now(),J=[],hq=
       // a sugestão do estoque é opcional: não entra no tempo da fila (mostra quanto a mais leva)
       // 1.54.0: com a mesa inteira, a sobra para o estoque entra na mesa (e no tempo da fila); só fica de fora se atrasar a entrega
       const h=hq(pid,base+kr+(mi?ke:0)),ini=t;t+=h*3600e3;
-      J.push({p,q:base+kr,est:ke,hEst:ke&&!mi?hq(pid,base+kr+ke)-h:0,mi,incompleta:mi&&base+kr+ke<N,aloc,h,ini,fim:t,N,limitou:kr<Math.min(cap,dem)?{tem:Math.min(cap,dem),o:po.o}:null,atrasa:!cabe(base)})}}
+      J.push({p,pl,q:base+kr,est:ke,hEst:ke&&!mi?hq(pid,base+kr+ke)-h:0,mi,incompleta:mi&&base+kr+ke<N,aloc,h,ini,fim:t,N,limitou:kr<Math.min(cap,dem)?{tem:Math.min(cap,dem),o:po.o}:null,atrasa:!cabe(base)})}}
   return J}
 function renderPlano(){const el=$("#prPlano");if(!el)return;const J=planoImpressao();el.hidden=!J.length;if(!J.length){el.innerHTML="";return}
   const quem=j=>j.aloc.map(a=>`${esc(a.o.cliente.split(" ")[0])} ${num(a.q,0)}`).join(" · ");
   el.innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><b>🧩 Plano de impressão</b><span class="muted">${J.length} ${J.length>1?"mesas":"mesa"} · ${fmtTempo(soma(J,j=>j.h))}</span></div>
     <p class="muted" style="margin:2px 0 4px;font-size:.82rem">Na ordem do 1º pedido. O mesmo produto de outros pedidos vai junto na mesa, sem atrasar a entrega do 1º.</p>`+
-    J.slice(0,8).map((j,n)=>`<div class="lin${n?"":" prox"}"><span class="nr">${n+1}</span><div style="flex:1;min-width:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b>${j.est?(j.mi?` <span class="tag ok">+${num(j.est,0)} p/ estoque</span>`:` <span class="tag ok" title="Cabem na mesa sem atrasar a entrega">+${num(j.est,0)} p/ estoque? (+${fmtTempo(j.hEst)})</span>`):""}
-      <span class="muted" style="font-size:.8rem">· mesa de ${num(j.N,0)}</span><br><small class="muted">${quem(j)} · ⏱️ ${fmtTempo(j.h)} · pronto ${fmtQuando(j.fim)}</small>
+    J.slice(0,8).map((j,n)=>`<div class="lin${n?"":" prox"}"><span class="nr">${n+1}</span><div style="flex:1;min-width:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b>${j.pl?` <span class="tag">🧩 placa ${j.pl.n} · ${esc(j.pl.nome)}${+j.pl.porUn>1?` (${num(j.q*j.pl.porUn,0)} partes)`:""}</span>`:""}${j.est?(j.mi?` <span class="tag ok">+${num(j.est,0)} p/ estoque</span>`:` <span class="tag ok" title="Cabem na mesa sem atrasar a entrega">+${num(j.est,0)} p/ estoque? (+${fmtTempo(j.hEst)})</span>`):""}
+      <span class="muted" style="font-size:.8rem">· ${j.pl?"cabem":"mesa de"} ${num(j.N,0)}</span><br><small class="muted">${quem(j)} · ⏱️ ${fmtTempo(j.h)} · pronto ${fmtQuando(j.fim)}</small>
       ${j.limitou?`<br><small class="taxa">⏳ juntei ${num(j.q-j.aloc.filter(a=>a.o===j.limitou.o).reduce((s,a)=>s+a.q,0),0)} de ${num(j.limitou.tem,0)} dos outros pedidos para não atrasar ${esc(j.limitou.o.cliente.split(" ")[0])} (entrega ${fmtData(j.limitou.o.prazo).slice(0,5)})</small>`:""}
       ${j.incompleta&&!j.atrasa?`<br><small class="taxa">⏳ mesa não vai cheia (${num(j.q+j.est,0)} de ${num(j.N,0)}) para não atrasar a entrega</small>`:""}
       ${j.atrasa?`<br><small class="taxa">📅 ${esc(j.aloc[0]?.o.cliente.split(" ")[0]||"")} já não fica pronto no prazo: só o necessário</small>`:""}</div>
       <button class="btn sm${n?" sec2":""}" onclick="imprimiPlano(${n})">✓ Imprimi</button></div>`).join("")+
     (J.length>8?`<p class="muted" style="margin:6px 0 0;font-size:.8rem">+ ${J.length-8} mesas depois destas.</p>`:"")}
 window.imprimiPlano=n=>{const j=planoImpressao()[n];if(!j)return;
-  abrirModal(`<h2>✓ Imprimi</h2><p style="margin-top:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b></p>
+  abrirModal(`<h2>✓ Imprimi</h2><p style="margin-top:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b>${j.pl?` · 🧩 placa ${j.pl.n} (${esc(j.pl.nome)})`:""}</p>
     <div class="calc">${j.aloc.map(a=>`<div>${esc(a.o.cliente)}: <b>${num(a.q,0)}</b>× ${esc(a.o.itens[a.i].nome)}</div>`).join("")}</div>
-    <form class="f" onsubmit="return false" style="margin-top:8px"><label>Peças a mais para o estoque${j.est?` (cabiam ${num(j.est,0)} sem atrasar)`:""}<input id="ipEst" type="number" min="0" step="1" value="${j.mi?j.est:0}"></label></form>
-    <p class="muted" style="font-size:.85rem">As peças dos pedidos ficam marcadas como impressas; o pedido que ficar completo vai para “Pronto”. As do estoque entram nas peças prontas.</p>
+    <form class="f" onsubmit="return false" style="margin-top:8px"><label>${j.pl?"Peças a mais (desta parte) para o estoque":"Peças a mais para o estoque"}${j.est?` (cabiam ${num(j.est,0)} sem atrasar)`:""}<input id="ipEst" type="number" min="0" step="1" value="${j.mi?j.est:0}"></label></form>
+    <p class="muted" style="font-size:.85rem">${j.pl?"Esta parte fica marcada nos pedidos; a peça conta como impressa quando todas as placas saírem. As partes a mais ficam guardadas e viram peça pronta quando houver uma de cada placa.":"As peças dos pedidos ficam marcadas como impressas; o pedido que ficar completo vai para “Pronto”. As do estoque entram nas peças prontas."}</p>
     <div class="row" style="margin-top:10px"><button class="btn" type="button" id="ipOk">✓ Confirmar</button><button class="btn sec2" type="button" onclick="$('#modal').hidden=true">Cancelar</button></div>`);
   $("#ipOk").onclick=()=>{const prontos=[];
-    j.aloc.forEach(a=>{const x=a.o.itens[a.i];x.feito=Math.min(+x.qtd||0,(+x.feito||0)+a.q)});
-    const est=Math.max(0,Math.round(+$("#ipEst").value||0));
+    const P=j.pl&&placasDe(j.p);let est=Math.max(0,Math.round(+$("#ipEst").value||0)),soltas="";
+    j.aloc.forEach(a=>{const x=a.o.itens[a.i];
+      if(P){x.feitoPl={...(x.feitoPl||{})};x.feitoPl[j.pl.n]=Math.min(+x.qtd||0,(+x.feitoPl[j.pl.n]||0)+a.q);
+        x.feito=Math.min(+x.qtd||0,...P.map(pl=>+x.feitoPl[pl.n]||0))}
+      else x.feito=Math.min(+x.qtd||0,(+x.feito||0)+a.q)});
+    // peça montada: as partes a mais ficam soltas no produto (p.soltas) até ter uma de cada placa
+    if(P&&est){const S=j.p.soltas={...(j.p.soltas||{})};S[j.pl.n]=(+S[j.pl.n]||0)+est;const m=Math.min(...P.map(pl=>+S[pl.n]||0));
+      if(m>0)P.forEach(pl=>{S[pl.n]-=m;if(!S[pl.n])delete S[pl.n]});soltas=` · partes guardadas: ${P.map(pl=>`${esc(pl.nome)} ${num(+S[pl.n]||0,0)}`).join(", ")}`;est=m}
     if(est){const x=itemDoCatalogo(j.p.id,est);D.orcamentos.push({id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,validade:7,prazo:"",itens:[x],frete:0,
       valor:r2(x.preco*est),custo:r2(x.custo*est),obs:"sobra da mesa (plano de impressão)",status:"estocado",estocadoEm:hoje(),vendaId:null})}
     limparCache();const {res}=reservaProntas();
     [...new Set(j.aloc.map(a=>a.o))].forEach(o=>{if((o.itens||[]).every((x,i)=>!x.produtoId||faltaItem(x,(res[o.id]||[])[i])===0)){o.etapa="pronto";prontos.push(o.cliente)}});
     $("#modal").hidden=true;salvar();renderProducao();
-    status(prontos.length?`pronto: pedido de ${prontos.join(", ")}`:`${num(j.q+est,0)}× ${j.p.nome} impressas`)}};
+    status((prontos.length?`pronto: pedido de ${prontos.join(", ")}`:j.pl?`placa ${j.pl.n} (${j.pl.nome}) impressa`:`${num(j.q+est,0)}× ${j.p.nome} impressas`)+soltas)}};
 window.zeraFeito=async id=>{const o=D.orcamentos.find(x=>x.id===id);if(!o)return;
   if(!await confirmar(`Desfazer as peças marcadas como impressas no pedido de ${o.cliente}?`,"Desfazer"))return;
-  (o.itens||[]).forEach(x=>delete x.feito);if(o.etapa==="pronto")o.etapa="fila";salvar();renderProducao()};
+  (o.itens||[]).forEach(x=>{delete x.feito;delete x.feitoPl});if(o.etapa==="pronto")o.etapa="fila";salvar();renderProducao()};
 const filaProd=()=>D.orcamentos.filter(o=>o.status==="producao").sort((a,b)=>(a.ordem??1e9)-(b.ordem??1e9)||(a.aprovadoEm||a.data).localeCompare(b.aprovadoEm||b.data)||a.id.localeCompare(b.id,"pt-BR",{numeric:true}));
 var voltaProd=false;
 function renderProdEstoque(){
@@ -2473,7 +2524,9 @@ function renderProducao(){renderProdEstoque();renderAgenda();renderPlano();
     <div class="l3">Aprovado em ${fmtData(o.aprovadoEm||o.data)}${o.prazo?` · <span class="${atras?"taxa":""}">📅 entrega ${fmtData(o.prazo)}${atras?" · atrasado":""}</span>`:""}</div>
     <div class="l3">${esc(descItens(o))}</div>
     ${(()=>{const I=o.itens||[],S=I.map((x,i)=>[x,u[i]||0]).filter(y=>y[1]>0),F=I.map((x,i)=>[x,faltaItem(x,u[i])]).filter(y=>y[1]>0),K=I.filter(x=>+x.feito>0);
-      return (K.length?`<div class="l3">🧩 Já impresso: <b>${K.map(x=>`${num(Math.min(+x.feito,+x.qtd||0),0)}× ${esc(x.nome)}`).join(", ")}</b>${F.length?` · falta ${F.map(([x,q])=>`${num(q,0)}× ${esc(x.nome)}`).join(", ")}`:" · ✅ completo"} <a href="#" onclick="zeraFeito('${o.id}');return false" class="muted">desfazer</a></div>`:"")+
+      const PL=I.map(x=>{const p=D.produtos.find(q=>q.id===x.produtoId),P=placasDe(p);return P&&x.feitoPl&&+x.feito<(+x.qtd||0)?
+        `<div class="l3">🧩 ${esc(x.nome)}: ${P.map(pl=>{const f=Math.min(+x.feitoPl[pl.n]||0,+x.qtd||0);return`<span class="${f>=(+x.qtd||0)?"lucro":""}">${esc(pl.nome)} ${num(f,0)}/${num(+x.qtd||0,0)}${f>=(+x.qtd||0)?" ✓":""}</span>`}).join(" · ")}${K.includes(x)?"":` <a href="#" onclick="zeraFeito('${o.id}');return false" class="muted">desfazer</a>`}</div>`:""}).join("");
+      return PL+(K.length?`<div class="l3">🧩 Já impresso: <b>${K.map(x=>`${num(Math.min(+x.feito,+x.qtd||0),0)}× ${esc(x.nome)}`).join(", ")}</b>${F.length?` · falta ${F.map(([x,q])=>`${num(q,0)}× ${esc(x.nome)}`).join(", ")}`:" · ✅ completo"} <a href="#" onclick="zeraFeito('${o.id}');return false" class="muted">desfazer</a></div>`:"")+
        (S.length?`<div class="l3">📦 Separar das prontas: <b>${S.map(([x,q])=>`${num(q,0)}× ${esc(x.nome)}`).join(", ")}</b></div>`+
         `<div class="l3">${F.length?`🖨️ Imprimir: <b>${F.map(([x,q])=>`${num(q,0)}× ${esc(x.nome)}`).join(", ")}</b>`:"✅ Tudo já está pronto: é só separar"}</div>`:"")})()}
     <div class="l3">${h?`⏱️ ${fmtTempo(h)} de impressão`:""}${h&&mats?" · ":""}${mats?`🧵 ${mats}`:""}</div>
@@ -3610,6 +3663,11 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.57.0",data:"2026-12-11",titulo:"Peças montadas de várias placas",itens:[
+    {novo:"Ao ler o arquivo do fatiador em Produtos, cada placa aparece com as cores, os gramas e as peças que estão nela (contadas do arquivo). Você dá nome à parte (cabeça, corpo, base…), corrige as peças e diz quantas entram em 1 peça pronta. O painel calcula quantas peças a mesa completa faz.",
+     uso:"Produtos › Editar › 📂 Arquivo da mesa cheia: escolha o .gcode.3mf com todas as placas, confira cada placa e toque em ✓ Usar estes números."},
+    {novo:"Produto montado de partes vira uma linha por placa no 🧩 Plano de impressão: a mesma placa de pedidos diferentes sai junta, e o ✓ Imprimi marca só aquela parte. O pedido mostra o andamento (Cabeça 2/2 ✓ · Corpo 0/2) e só fica pronto quando todas as placas saírem. A limpeza da placa conta em cada placa.",
+     uso:"Produção › Fila › 🧩 Plano de impressão: toque em ✓ Imprimi a cada placa que tirar da impressora."}]},
   {v:"1.56.2",data:"2026-12-09",titulo:"Ícone maior",itens:[
     {novo:"O desenho do ícone ficou maior, ocupando melhor o espaço (no celular e na aba do navegador).",
      uso:"Nada a fazer: o atalho do celular troca sozinho em alguns dias, ou na hora se reinstalar o app."}]},

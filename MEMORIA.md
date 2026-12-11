@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-09, versão 1.56.2)
+## Estado atual (2026-12-11, versão 1.57.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -383,6 +383,9 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.56.0: nome do app PDV 3D (`<title>`, manifest `name`/`short_name`, index.html, Excel, boas-vindas; repositório e endereço continuam `impressao-3d`); ✕ Cancelar edição na venda (`#vCancelarTopo`, `modoEdVenda`).
 - 2026-12-09: no dados.json, Filamento Branco (f105) acertado para 1.200 g (perda e383 de 521,5 g, "acerto de estoque"); cópia em `backup/`.
 - 1.56.1: ícone novo (caixa roxa da impressora imprimindo "3D", escolhido pelo dono entre vários modelos): `icone.svg`, PNGs 192/512 e maskable gerados pelo Chrome headless; `?v=N` nos ícones do manifest e do `<link>` para o aparelho buscar de novo (1.56.2: `?v=3`, desenho maior; maskable com escala 0,98, que cabe no círculo seguro do Android).
+- 1.57.0 (pedido do dono, bonecos impressos em partes): `lerFatiadorArq` conta as peças de cada placa (`<object>` não `skipped`) e limpa os nomes; `fatiador(...,{porPlaca:true})` (só em Produtos) mostra por placa nome da parte, peças na placa e "Em 1 peça" (`porUn`), e "As placas são" partes (mesa completa = menor peças÷porUn) ou iguais (soma); preenche Peças por impressão.
+  Partes → `produto.placas` [{n, nome, pecas, porUn, min, fil:[{filamentoId,g}]}] (`placasDe` só com 2+; some ao digitar tempo/filamento, como `arq`; tag 🧩 N placas). Custo: limpar a placa × nº de placas.
+  Plano: uma linha por placa (chave "produto|placa", `capPl`, `restoPl`, `hPlaca`; `hPedido` usa `hItemFalta`); ✓ Imprimi grava `item.feitoPl[placa]` e `feito` = o menor; partes a mais ficam em `produto.soltas` e viram pedido 📦 "sobra da mesa" quando há uma de cada placa (as soltas ainda não abatem pedidos novos). Cartão do pedido mostra "Copa 2/2 ✓ · Tronco 0/2". Testado com o arquivo real Arvore Grande (3 placas × 5).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -482,3 +485,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.56.0 | 2026-12-09 | Nome passa a PDV 3D; ✕ Cancelar edição na venda (em cima e embaixo do formulário) |
 | 1.56.1 | 2026-12-09 | Ícone novo: caixa roxa da impressora imprimindo “3D” |
 | 1.56.2 | 2026-12-09 | Ícone maior: desenho 15% maior no ícone normal e quase o dobro da área no maskable (Android); PNG 192 refeito por redução do 512 (o Chrome headless não desenha janela de 192 px) |
+| 1.57.0 | 2026-12-11 | Peças montadas de várias placas: o arquivo do fatiador mostra cada placa com cores, gramas e peças contadas para conferir e editar; plano de impressão por placa (mesma placa de pedidos diferentes junta), andamento por parte no pedido, limpeza por placa no custo |
