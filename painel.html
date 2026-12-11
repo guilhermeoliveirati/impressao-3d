@@ -918,7 +918,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.57.1";
+const VERSAO="1.58.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -2473,27 +2473,58 @@ function renderPlano(){const el=$("#prPlano");if(!el)return;const J=planoImpress
       ${j.atrasa?`<br><small class="taxa">📅 ${esc(j.aloc[0]?.o.cliente.split(" ")[0]||"")} já não fica pronto no prazo: só o necessário</small>`:""}</div>
       <button class="btn sm${n?" sec2":""}" onclick="imprimiPlano(${n})">✓ Imprimi</button></div>`).join("")+
     (J.length>8?`<p class="muted" style="margin:6px 0 0;font-size:.8rem">+ ${J.length-8} mesas depois destas.</p>`:"")}
+/* 1.58.0: ✓ Imprimi editável. O plano continua sugerindo só peças iguais por mesa; ao confirmar, o dono diz quantas imprimiu de cada pedido
+   (o que faltar continua no plano) e pode incluir peças de outros modelos que pôs na mesma mesa: vão para os pedidos da fila, na ordem,
+   e o que passar do que os pedidos pedem vai para o estoque (peça montada: partes guardadas em p.soltas). */
+function pendentesPlano(){const {res}=reservaProntas(),M={},L=[];
+  filaProd().filter(o=>!ehEstoqueOrc(o)&&o.etapa!=="pronto").forEach(o=>(o.itens||[]).forEach((x,i)=>{
+    const p=x.produtoId&&D.produtos.find(q=>q.id===x.produtoId);if(!p)return;const u=(res[o.id]||[])[i],P=placasDe(p);
+    (P?P.map(pl=>[p.id+"|"+pl.n,pl,restoPl(x,u,pl)]):[[p.id,null,faltaItem(x,u)]]).forEach(([key,pl,r])=>{if(r<=0)return;
+      let g=M[key];if(!g){g=M[key]={key,p,pl,itens:[]};L.push(g)}g.itens.push({o,i,x,r})})}));
+  return L}
+const nomeChave=g=>esc(g.p.nome)+(g.pl?` · placa ${g.pl.n} ${esc(g.pl.nome)}`:"");
+// marca q peças impressas no item (por placa, se for peça montada)
+function marcaFeito(x,p,pl,q){if(!(q>0))return;const P=pl&&placasDe(p);
+  if(P){x.feitoPl={...(x.feitoPl||{})};P.forEach(z=>x.feitoPl[z.n]=feitoPlDe(x,z));x.feitoPl[pl.n]=Math.min(+x.qtd||0,x.feitoPl[pl.n]+q);
+    x.feito=Math.min(+x.qtd||0,...P.map(z=>+x.feitoPl[z.n]||0))}
+  else x.feito=Math.min(+x.qtd||0,(+x.feito||0)+q)}
+// peças a mais → estoque; devolve o texto das partes guardadas (peça montada)
+function sobraEstoque(p,pl,est){let txt="";const P=pl&&placasDe(p);if(!(est>0))return{n:0,txt};
+  if(P){const S=p.soltas={...(p.soltas||{})};S[pl.n]=(+S[pl.n]||0)+est;const m=Math.min(...P.map(z=>+S[z.n]||0));
+    if(m>0)P.forEach(z=>{S[z.n]-=m;if(!S[z.n])delete S[z.n]});txt=` · ${esc(p.nome)}, partes guardadas: ${P.map(z=>`${esc(z.nome)} ${num(+S[z.n]||0,0)}`).join(", ")}`;est=m}
+  if(est){const x=itemDoCatalogo(p.id,est);D.orcamentos.push({id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,validade:7,prazo:"",itens:[x],frete:0,
+    valor:r2(x.preco*est),custo:r2(x.custo*est),obs:"sobra da mesa (plano de impressão)",status:"estocado",estocadoEm:hoje(),vendaId:null})}
+  return{n:est,txt}}
 window.imprimiPlano=n=>{const j=planoImpressao()[n];if(!j)return;
-  abrirModal(`<h2>✓ Imprimi</h2><p style="margin-top:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b>${j.pl?` · 🧩 placa ${j.pl.n} (${esc(j.pl.nome)})`:""}</p>
-    <div class="calc">${j.aloc.map(a=>`<div>${esc(a.o.cliente)}: <b>${num(a.q,0)}</b>× ${esc(a.o.itens[a.i].nome)}</div>`).join("")}</div>
-    <form class="f" onsubmit="return false" style="margin-top:8px"><label>${j.pl?"Peças a mais (desta parte) para o estoque":"Peças a mais para o estoque"}${j.est?` (cabiam ${num(j.est,0)} sem atrasar)`:""}<input id="ipEst" type="number" min="0" step="1" value="${j.mi?j.est:0}"></label></form>
-    <p class="muted" style="font-size:.85rem">${j.pl?"Esta parte fica marcada nos pedidos; a peça conta como impressa quando todas as placas saírem. As partes a mais ficam guardadas e viram peça pronta quando houver uma de cada placa.":"As peças dos pedidos ficam marcadas como impressas; o pedido que ficar completo vai para “Pronto”. As do estoque entram nas peças prontas."}</p>
+  const key=j.pl?j.p.id+"|"+j.pl.n:j.p.id,G=pendentesPlano(),meu=G.find(g=>g.key===key),outros=G.filter(g=>g.key!==key);
+  const maxA=a=>meu?.itens.find(y=>y.o===a.o&&y.i===a.i)?.r??a.q;
+  const optOut=`<option value="">escolha a peça…</option>`+outros.map((g,k)=>`<option value="${k}">${nomeChave(g)} — falta ${g.itens.map(y=>`${esc(y.o.cliente.split(" ")[0])} ${num(y.r,0)}`).join(" · ")}</option>`).join("")+
+    `<optgroup label="Só para o estoque">${D.produtos.filter(p=>!placasDe(p)).sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR")).map(p=>`<option value="e:${p.id}">${esc(p.nome)} (estoque)</option>`).join("")}</optgroup>`;
+  abrirModal(`<h2>✓ Imprimi</h2><p style="margin-top:0"><b>${esc(j.p.nome)}</b>${j.pl?` · 🧩 placa ${j.pl.n} (${esc(j.pl.nome)})`:""}</p>
+    <p class="muted" style="margin:0 0 4px;font-size:.85rem">Quantas saíram de cada pedido? Se imprimiu menos, o que faltar continua no plano.</p>
+    <form class="f" onsubmit="return false" style="grid-template-columns:minmax(0,1fr)">
+    ${j.aloc.map((a,k)=>`<label>${esc(a.o.cliente)} · ${esc(a.o.itens[a.i].nome)} <small class="muted">(sugerido ${num(a.q,0)})</small><input data-ia="${k}" type="number" min="0" max="${maxA(a)}" step="1" value="${a.q}"></label>`).join("")}
+    <label>${j.pl?"Peças a mais (desta parte) para o estoque":"Peças a mais para o estoque"}${j.est?` (cabiam ${num(j.est,0)} sem atrasar)`:""}<input id="ipEst" type="number" min="0" step="1" value="${j.mi?j.est:0}"></label>
+    <div id="ipOut" style="min-width:0"></div>
+    <button type="button" class="btn sm sec2" id="ipAdd" style="justify-self:start">＋ Incluí peças de outro modelo nesta mesa</button></form>
+    <p class="muted" style="font-size:.85rem">${j.pl?"Cada parte fica marcada nos pedidos; a peça conta como impressa quando todas as placas saírem. ":""}Peças de outro modelo vão para os pedidos da fila, na ordem; o que passar do que eles pedem vai para as peças prontas. O pedido que ficar completo vai para “Pronto”.</p>
     <div class="row" style="margin-top:10px"><button class="btn" type="button" id="ipOk">✓ Confirmar</button><button class="btn sec2" type="button" onclick="$('#modal').hidden=true">Cancelar</button></div>`);
-  $("#ipOk").onclick=()=>{const prontos=[];
-    const P=j.pl&&placasDe(j.p);let est=Math.max(0,Math.round(+$("#ipEst").value||0)),soltas="";
-    j.aloc.forEach(a=>{const x=a.o.itens[a.i];
-      if(P){x.feitoPl={...(x.feitoPl||{})};P.forEach(pl=>x.feitoPl[pl.n]=feitoPlDe(x,pl));x.feitoPl[j.pl.n]=Math.min(+x.qtd||0,x.feitoPl[j.pl.n]+a.q);
-        x.feito=Math.min(+x.qtd||0,...P.map(pl=>+x.feitoPl[pl.n]||0))}
-      else x.feito=Math.min(+x.qtd||0,(+x.feito||0)+a.q)});
-    // peça montada: as partes a mais ficam soltas no produto (p.soltas) até ter uma de cada placa
-    if(P&&est){const S=j.p.soltas={...(j.p.soltas||{})};S[j.pl.n]=(+S[j.pl.n]||0)+est;const m=Math.min(...P.map(pl=>+S[pl.n]||0));
-      if(m>0)P.forEach(pl=>{S[pl.n]-=m;if(!S[pl.n])delete S[pl.n]});soltas=` · partes guardadas: ${P.map(pl=>`${esc(pl.nome)} ${num(+S[pl.n]||0,0)}`).join(", ")}`;est=m}
-    if(est){const x=itemDoCatalogo(j.p.id,est);D.orcamentos.push({id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,validade:7,prazo:"",itens:[x],frete:0,
-      valor:r2(x.preco*est),custo:r2(x.custo*est),obs:"sobra da mesa (plano de impressão)",status:"estocado",estocadoEm:hoje(),vendaId:null})}
-    limparCache();const {res}=reservaProntas();
-    [...new Set(j.aloc.map(a=>a.o))].forEach(o=>{if((o.itens||[]).every((x,i)=>!x.produtoId||faltaItem(x,(res[o.id]||[])[i])===0)){o.etapa="pronto";prontos.push(o.cliente)}});
+  $("#ipAdd").onclick=()=>{const d=document.createElement("div");d.className="row ipLin";d.style.cssText="gap:6px;align-items:end;flex-wrap:wrap;margin:6px 0";
+    d.innerHTML=`<label style="flex:1 1 200px;min-width:0">Peça<select data-io style="width:100%;min-width:0">${optOut}</select></label><label style="flex:0 0 80px">Qtd<input data-iq type="number" min="1" step="1" value="1"></label>
+      <button type="button" class="btn sm sec2" data-irm style="flex:none">✕</button>`;
+    d.querySelector("[data-irm]").onclick=()=>d.remove();$("#ipOut").append(d);d.querySelector("select").focus()};
+  $("#ipOk").onclick=()=>{const toca=new Set(),txt=[];let tot=0;
+    if([...document.querySelectorAll(".ipLin")].some(d=>!d.querySelector("[data-io]").value&&+d.querySelector("[data-iq]").value>0))return avisar("Escolha a peça de cada linha de outro modelo (ou tire a linha no ✕).");
+    j.aloc.forEach((a,k)=>{const q=Math.max(0,Math.min(maxA(a),Math.round(+document.querySelector(`[data-ia="${k}"]`).value||0)));if(q){marcaFeito(a.o.itens[a.i],j.p,j.pl,q);toca.add(a.o);tot+=q}});
+    const se=sobraEstoque(j.p,j.pl,Math.max(0,Math.round(+$("#ipEst").value||0)));tot+=se.n;if(se.txt)txt.push(se.txt);
+    document.querySelectorAll(".ipLin").forEach(d=>{const v=d.querySelector("[data-io]").value;let q=Math.max(0,Math.round(+d.querySelector("[data-iq]").value||0));if(!v||!q)return;tot+=q;
+      if(v.startsWith("e:")){const p=D.produtos.find(x=>x.id===v.slice(2));if(p)sobraEstoque(p,null,q);return}
+      const g=outros[+v];for(const y of g.itens){if(q<=0)break;const u=Math.min(q,y.r);marcaFeito(y.x,g.p,g.pl,u);y.r-=u;q-=u;toca.add(y.o)}
+      const s=sobraEstoque(g.p,g.pl,q);if(s.txt)txt.push(s.txt)});
+    limparCache();const {res}=reservaProntas(),prontos=[];
+    toca.forEach(o=>{if((o.itens||[]).every((x,i)=>!x.produtoId||faltaItem(x,(res[o.id]||[])[i])===0)){o.etapa="pronto";prontos.push(o.cliente)}});
     $("#modal").hidden=true;salvar();renderProducao();
-    status((prontos.length?`pronto: pedido de ${prontos.join(", ")}`:j.pl?`placa ${j.pl.n} (${j.pl.nome}) impressa`:`${num(j.q+est,0)}× ${j.p.nome} impressas`)+soltas)}};
+    status((prontos.length?`pronto: pedido de ${prontos.join(", ")}`:`${num(tot,0)} peça(s) marcadas como impressas`)+txt.join(""))}};
 window.zeraFeito=async id=>{const o=D.orcamentos.find(x=>x.id===id);if(!o)return;
   if(!await confirmar(`Desfazer as peças marcadas como impressas no pedido de ${o.cliente}?`,"Desfazer"))return;
   (o.itens||[]).forEach(x=>{delete x.feito;delete x.feitoPl});if(o.etapa==="pronto")o.etapa="fila";salvar();renderProducao()};
@@ -3664,6 +3695,11 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.58.0",data:"2026-12-11",titulo:"✓ Imprimi com o que realmente saiu",itens:[
+    {novo:"O ✓ Imprimi do Plano de impressão agora deixa mudar quantas peças saíram de cada pedido. Se imprimiu menos que o sugerido, o que faltou continua no plano para a próxima mesa.",
+     uso:"Produção › Fila › 🧩 Plano de impressão › ✓ Imprimi: corrija o número de cada pedido e toque em ✓ Confirmar."},
+    {novo:"Se você pôs peças de outros modelos na mesma mesa, diga quais: elas são marcadas nos pedidos da fila que precisam delas, na ordem, e o que sobrar vai para as peças prontas. O plano continua sugerindo só peças iguais.",
+     uso:"No ✓ Imprimi, toque em ＋ Incluí peças de outro modelo nesta mesa, escolha a peça (mostra quem está esperando) e a quantidade."}]},
   {v:"1.57.1",data:"2026-12-11",titulo:"Placas em pedidos já começados",itens:[
     {novo:"Se um pedido já tinha peças marcadas como impressas e depois o produto ganhou as placas do arquivo, essas peças contam como prontas em todas as placas (antes o plano pediria para imprimir de novo).",
      uso:"Nada a fazer: é automático."}]},
