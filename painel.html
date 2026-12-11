@@ -918,7 +918,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.57.0";
+const VERSAO="1.57.1";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -2393,7 +2393,8 @@ function faltaItem(x,u){return Math.max(0,(+x.qtd||0)-(+u||0)-(+x.feito||0))}
    x.feitoPl = {placa: peças já impressas daquela parte}; x.feito = o menor (peças completas). */
 function placasDe(p){return p&&Array.isArray(p.placas)&&p.placas.length>1?p.placas:null}
 const capPl=pl=>Math.max(1,Math.floor((+pl.pecas||1)/Math.max(1,+pl.porUn||1)));
-const restoPl=(x,u,pl)=>Math.max(0,(+x.qtd||0)-(+u||0)-(+(x.feitoPl||{})[pl.n]||0));
+const feitoPlDe=(x,pl)=>Math.max(+x.feito||0,+(x.feitoPl||{})[pl.n]||0); // 1.57.1: peças já marcadas antes de o produto ter placas contam em todas
+const restoPl=(x,u,pl)=>Math.max(0,(+x.qtd||0)-(+u||0)-feitoPlDe(x,pl));
 // horas de uma placa para q peças: placas × (tempo + limpar a placa) + trabalho manual; cheia = sempre a placa inteira
 function hPlaca(p,pl,q,cheia){if(!(q>0))return 0;const N=capPl(pl),m=Math.ceil(q/N),lim=+(D.config.limparMesaMin??10)||0,
   t=cheia||q>=N?m*(+pl.min||0):(+pl.min||0)*q/N,mao=(+p.maoMin||0)/Math.max(1,Math.round(+p.unidades||1))/placasDe(p).length*q;return(t+m*lim+mao)/60}
@@ -2481,7 +2482,7 @@ window.imprimiPlano=n=>{const j=planoImpressao()[n];if(!j)return;
   $("#ipOk").onclick=()=>{const prontos=[];
     const P=j.pl&&placasDe(j.p);let est=Math.max(0,Math.round(+$("#ipEst").value||0)),soltas="";
     j.aloc.forEach(a=>{const x=a.o.itens[a.i];
-      if(P){x.feitoPl={...(x.feitoPl||{})};x.feitoPl[j.pl.n]=Math.min(+x.qtd||0,(+x.feitoPl[j.pl.n]||0)+a.q);
+      if(P){x.feitoPl={...(x.feitoPl||{})};P.forEach(pl=>x.feitoPl[pl.n]=feitoPlDe(x,pl));x.feitoPl[j.pl.n]=Math.min(+x.qtd||0,x.feitoPl[j.pl.n]+a.q);
         x.feito=Math.min(+x.qtd||0,...P.map(pl=>+x.feitoPl[pl.n]||0))}
       else x.feito=Math.min(+x.qtd||0,(+x.feito||0)+a.q)});
     // peça montada: as partes a mais ficam soltas no produto (p.soltas) até ter uma de cada placa
@@ -2525,7 +2526,7 @@ function renderProducao(){renderProdEstoque();renderAgenda();renderPlano();
     <div class="l3">${esc(descItens(o))}</div>
     ${(()=>{const I=o.itens||[],S=I.map((x,i)=>[x,u[i]||0]).filter(y=>y[1]>0),F=I.map((x,i)=>[x,faltaItem(x,u[i])]).filter(y=>y[1]>0),K=I.filter(x=>+x.feito>0);
       const PL=I.map(x=>{const p=D.produtos.find(q=>q.id===x.produtoId),P=placasDe(p);return P&&x.feitoPl&&+x.feito<(+x.qtd||0)?
-        `<div class="l3">🧩 ${esc(x.nome)}: ${P.map(pl=>{const f=Math.min(+x.feitoPl[pl.n]||0,+x.qtd||0);return`<span class="${f>=(+x.qtd||0)?"lucro":""}">${esc(pl.nome)} ${num(f,0)}/${num(+x.qtd||0,0)}${f>=(+x.qtd||0)?" ✓":""}</span>`}).join(" · ")}${K.includes(x)?"":` <a href="#" onclick="zeraFeito('${o.id}');return false" class="muted">desfazer</a>`}</div>`:""}).join("");
+        `<div class="l3">🧩 ${esc(x.nome)}: ${P.map(pl=>{const f=Math.min(feitoPlDe(x,pl),+x.qtd||0);return`<span class="${f>=(+x.qtd||0)?"lucro":""}">${esc(pl.nome)} ${num(f,0)}/${num(+x.qtd||0,0)}${f>=(+x.qtd||0)?" ✓":""}</span>`}).join(" · ")}${K.includes(x)?"":` <a href="#" onclick="zeraFeito('${o.id}');return false" class="muted">desfazer</a>`}</div>`:""}).join("");
       return PL+(K.length?`<div class="l3">🧩 Já impresso: <b>${K.map(x=>`${num(Math.min(+x.feito,+x.qtd||0),0)}× ${esc(x.nome)}`).join(", ")}</b>${F.length?` · falta ${F.map(([x,q])=>`${num(q,0)}× ${esc(x.nome)}`).join(", ")}`:" · ✅ completo"} <a href="#" onclick="zeraFeito('${o.id}');return false" class="muted">desfazer</a></div>`:"")+
        (S.length?`<div class="l3">📦 Separar das prontas: <b>${S.map(([x,q])=>`${num(q,0)}× ${esc(x.nome)}`).join(", ")}</b></div>`+
         `<div class="l3">${F.length?`🖨️ Imprimir: <b>${F.map(([x,q])=>`${num(q,0)}× ${esc(x.nome)}`).join(", ")}</b>`:"✅ Tudo já está pronto: é só separar"}</div>`:"")})()}
@@ -3663,6 +3664,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.57.1",data:"2026-12-11",titulo:"Placas em pedidos já começados",itens:[
+    {novo:"Se um pedido já tinha peças marcadas como impressas e depois o produto ganhou as placas do arquivo, essas peças contam como prontas em todas as placas (antes o plano pediria para imprimir de novo).",
+     uso:"Nada a fazer: é automático."}]},
   {v:"1.57.0",data:"2026-12-11",titulo:"Peças montadas de várias placas",itens:[
     {novo:"Ao ler o arquivo do fatiador em Produtos, cada placa aparece com as cores, os gramas e as peças que estão nela (contadas do arquivo). Você dá nome à parte (cabeça, corpo, base…), corrige as peças e diz quantas entram em 1 peça pronta. O painel calcula quantas peças a mesa completa faz.",
      uso:"Produtos › Editar › 📂 Arquivo da mesa cheia: escolha o .gcode.3mf com todas as placas, confira cada placa e toque em ✓ Usar estes números."},

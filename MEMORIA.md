@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-11, versão 1.57.0)
+## Estado atual (2026-12-11, versão 1.57.1)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -386,6 +386,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.57.0 (pedido do dono, bonecos impressos em partes): `lerFatiadorArq` conta as peças de cada placa (`<object>` não `skipped`) e limpa os nomes; `fatiador(...,{porPlaca:true})` (só em Produtos) mostra por placa nome da parte, peças na placa e "Em 1 peça" (`porUn`), e "As placas são" partes (mesa completa = menor peças÷porUn) ou iguais (soma); preenche Peças por impressão.
   Partes → `produto.placas` [{n, nome, pecas, porUn, min, fil:[{filamentoId,g}]}] (`placasDe` só com 2+; some ao digitar tempo/filamento, como `arq`; tag 🧩 N placas). Custo: limpar a placa × nº de placas.
   Plano: uma linha por placa (chave "produto|placa", `capPl`, `restoPl`, `hPlaca`; `hPedido` usa `hItemFalta`); ✓ Imprimi grava `item.feitoPl[placa]` e `feito` = o menor; partes a mais ficam em `produto.soltas` e viram pedido 📦 "sobra da mesa" quando há uma de cada placa (as soltas ainda não abatem pedidos novos). Cartão do pedido mostra "Copa 2/2 ✓ · Tronco 0/2". Testado com o arquivo real Arvore Grande (3 placas × 5).
+- 1.57.1: `feitoPlDe(x,pl)` = maior entre `feito` e `feitoPl[placa]`: pedido com peças marcadas antes de o produto ganhar placas não reimprime. Pedidos existentes passam a mostrar as placas assim que o produto é salvo com o arquivo (nada muda no pedido).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -486,3 +487,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.56.1 | 2026-12-09 | Ícone novo: caixa roxa da impressora imprimindo “3D” |
 | 1.56.2 | 2026-12-09 | Ícone maior: desenho 15% maior no ícone normal e quase o dobro da área no maskable (Android); PNG 192 refeito por redução do 512 (o Chrome headless não desenha janela de 192 px) |
 | 1.57.0 | 2026-12-11 | Peças montadas de várias placas: o arquivo do fatiador mostra cada placa com cores, gramas e peças contadas para conferir e editar; plano de impressão por placa (mesma placa de pedidos diferentes junta), andamento por parte no pedido, limpeza por placa no custo |
+| 1.57.1 | 2026-12-11 | Pedido com peças já marcadas como impressas antes de o produto ganhar placas conta essas peças em todas as placas |
