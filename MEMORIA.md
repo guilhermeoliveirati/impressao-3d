@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-13, versão 1.59.0)
+## Estado atual (2026-12-13, versão 1.60.0)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -389,6 +389,8 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.57.1: `feitoPlDe(x,pl)` = maior entre `feito` e `feitoPl[placa]`: pedido com peças marcadas antes de o produto ganhar placas não reimprime. Pedidos existentes passam a mostrar as placas assim que o produto é salvo com o arquivo (nada muda no pedido).
 - 1.58.0 (pedido do dono): ✓ Imprimi editável: quantidade por pedido (`data-ia`, até o que falta; o resto fica no plano) e ＋ Incluí peças de outro modelo (`pendentesPlano`: o que falta na fila por produto ou produto|placa; vai aos pedidos na ordem com `marcaFeito`, o excedente vai ao estoque por `sobraEstoque`; opção “Só para o estoque”). O plano continua sugerindo só peças iguais por mesa.
 - 1.59.0: ✓ Imprimi › ＋ Incluí peças: escolhe o produto (`optProd`: Esperando na fila / Só para o estoque) e depois a parte (`optParte`, só produto com placas; parte sem pedido vai ao estoque como solta); Produtos › Editar renomeia as partes (`#pPlInfo` com `data-plnome`; `mostrarPlacas` não redesenha as mesmas placas).
+- 1.60.0 (pedido do dono, que juntava à mão no WhatsApp as peças da mesma cor de pedidos diferentes): Fila › 📋 Para finalizar (`#prFinal`, `renderFinal`, `corGrupo` = filamento com mais gramas da placa ou do item): `pendentesPlano` por cor ou por produto (`p3d.finalVer`), linha com ✓ e quantidade;
+  `imprimiFinal` (confirmar) distribui nos pedidos na ordem com `marcaFeito`, o excedente vai a `sobraEstoque`, pedido completo → pronto, ↶ Desfazer (`toastDesfazer(txt,antes,ico)`). O 🧩 Plano sugerido ficou num `<details>` fechado.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -492,3 +494,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.57.1 | 2026-12-11 | Pedido com peças já marcadas como impressas antes de o produto ganhar placas conta essas peças em todas as placas |
 | 1.58.0 | 2026-12-11 | ✓ Imprimi editável: quantas peças saíram de cada pedido (o que falta continua no plano) e peças de outros modelos incluídas na mesma mesa (vão aos pedidos que esperam, sobra para o estoque) |
 | 1.59.0 | 2026-12-13 | ✓ Imprimi: escolher o produto e depois a parte ao incluir peças de outro modelo; renomear as partes do produto montado de placas em Produtos › Editar |
+| 1.60.0 | 2026-12-13 | Fila › 📋 Para finalizar: tudo que falta imprimir nos pedidos, por cor ou por produto, com ✓ Imprimi o que marquei (distribui nos pedidos, sobra ao estoque, desfazer); plano sugerido fica fechado |

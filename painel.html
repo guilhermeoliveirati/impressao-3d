@@ -430,6 +430,7 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
       Pedido de cliente: <b>✅ Concluir</b> abre a venda preenchida. Lote para o estoque: <b>✓ Terminou</b> pergunta o que a mesa gastou e guarda as peças prontas com o custo real.</p>
     <div id="prResumo" class="calc" style="margin-bottom:10px"></div>
     <div id="prAgenda" class="agenda" hidden style="margin-bottom:12px"></div>
+    <div id="prFinal" class="agenda" hidden style="margin-bottom:12px"></div>
     <div id="prPlano" class="agenda" hidden style="margin-bottom:12px"></div>
     <div class="pgrid" id="prLista"></div>
   </div>
@@ -918,7 +919,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.59.0";
+const VERSAO="1.60.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1912,8 +1913,8 @@ window.voltarProducao=async id=>{const v=D.vendas.find(x=>x.id===id),o=D.orcamen
   salvar();render();toastDesfazer(`Pedido de ${o.cliente} voltou para a produção`,antes)};
 const btnVoltarProd=v=>D.orcamentos.some(o=>o.vendaId===v.id)?`<button class="btn sm sec2" onclick="voltarProducao('${v.id}')" title="Lançada por engano: o pedido volta para a Fila">↩️ Produção</button> `:"";
 let _toastT=null;
-function toastDesfazer(txt,antes){let t=$("#toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");document.body.append(t)}
-  t.innerHTML=`<span>🗑️ ${esc(txt)}</span><button type="button">↶ Desfazer</button>`;t.hidden=false;clearTimeout(_toastT);
+function toastDesfazer(txt,antes,ico="🗑️"){let t=$("#toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");document.body.append(t)}
+  t.innerHTML=`<span>${ico} ${esc(txt)}</span><button type="button">↶ Desfazer</button>`;t.hidden=false;clearTimeout(_toastT);
   t.querySelector("button").onclick=()=>{D=JSON.parse(antes);normalizar();salvar();render();t.hidden=true;status("desfeito")};
   _toastT=setTimeout(()=>t.hidden=true,10000)}
 $("#vMes").oninput=renderVendas;$("#vBusca").oninput=renderVendas;
@@ -2467,7 +2468,8 @@ function planoImpressao(){const {res}=reservaProntas(),agora=Date.now(),J=[],mi=
   return J}
 function renderPlano(){const el=$("#prPlano");if(!el)return;const J=planoImpressao();el.hidden=!J.length;if(!J.length){el.innerHTML="";return}
   const quem=j=>j.aloc.map(a=>`${esc(a.o.cliente.split(" ")[0])} ${num(a.q,0)}`).join(" · ");
-  el.innerHTML=`<div class="row" style="justify-content:space-between;align-items:baseline"><b>🧩 Plano de impressão</b><span class="muted">${J.length} ${J.length>1?"mesas":"mesa"} · ${fmtTempo(soma(J,j=>j.h))}</span></div>
+  const ab=el.querySelector("details")?.open;
+  el.innerHTML=`<details${ab?" open":""}><summary><b>🧩 Plano sugerido</b> <span class="muted">(mesas de peças iguais) · ${J.length} ${J.length>1?"mesas":"mesa"} · ${fmtTempo(soma(J,j=>j.h))}</span></summary>
     <p class="muted" style="margin:2px 0 4px;font-size:.82rem">Na ordem do 1º pedido. O mesmo produto de outros pedidos vai junto na mesa, sem atrasar a entrega do 1º.</p>`+
     J.slice(0,8).map((j,n)=>`<div class="lin${n?"":" prox"}"><span class="nr">${n+1}</span><div style="flex:1;min-width:0"><b>${num(j.q,0)}× ${esc(j.p.nome)}</b>${j.pl?` <span class="tag">🧩 placa ${j.pl.n} · ${esc(j.pl.nome)}${+j.pl.porUn>1?` (${num(j.q*j.pl.porUn,0)} partes)`:""}</span>`:""}${j.est?(j.mi?` <span class="tag ok">+${num(j.est,0)} p/ estoque</span>`:` <span class="tag ok" title="Cabem na mesa sem atrasar a entrega">+${num(j.est,0)} p/ estoque? (+${fmtTempo(j.hEst)})</span>`):""}
       <span class="muted" style="font-size:.8rem">· ${j.pl?"cabem":"mesa de"} ${num(j.N,0)}</span><br><small class="muted">${quem(j)} · ⏱️ ${fmtTempo(j.h)} · pronto ${fmtQuando(j.fim)}</small>
@@ -2475,7 +2477,7 @@ function renderPlano(){const el=$("#prPlano");if(!el)return;const J=planoImpress
       ${j.incompleta&&!j.atrasa?`<br><small class="taxa">⏳ mesa não vai cheia (${num(j.q+j.est,0)} de ${num(j.N,0)}) para não atrasar a entrega</small>`:""}
       ${j.atrasa?`<br><small class="taxa">📅 ${esc(j.aloc[0]?.o.cliente.split(" ")[0]||"")} já não fica pronto no prazo: só o necessário</small>`:""}</div>
       <button class="btn sm${n?" sec2":""}" onclick="imprimiPlano(${n})">✓ Imprimi</button></div>`).join("")+
-    (J.length>8?`<p class="muted" style="margin:6px 0 0;font-size:.8rem">+ ${J.length-8} mesas depois destas.</p>`:"")}
+    (J.length>8?`<p class="muted" style="margin:6px 0 0;font-size:.8rem">+ ${J.length-8} mesas depois destas.</p>`:"")+"</details>"}
 /* 1.58.0: ✓ Imprimi editável. O plano continua sugerindo só peças iguais por mesa; ao confirmar, o dono diz quantas imprimiu de cada pedido
    (o que faltar continua no plano) e pode incluir peças de outros modelos que pôs na mesma mesa: vão para os pedidos da fila, na ordem,
    e o que passar do que os pedidos pedem vai para o estoque (peça montada: partes guardadas em p.soltas). */
@@ -2538,6 +2540,41 @@ window.imprimiPlano=n=>{const j=planoImpressao()[n];if(!j)return;
     toca.forEach(o=>{if((o.itens||[]).every((x,i)=>!x.produtoId||faltaItem(x,(res[o.id]||[])[i])===0)){o.etapa="pronto";prontos.push(o.cliente)}});
     $("#modal").hidden=true;salvar();renderProducao();
     status((prontos.length?`pronto: pedido de ${prontos.join(", ")}`:`${num(tot,0)} peça(s) marcadas como impressas`)+txt.join(""))}};
+/* 1.60.0: 📋 Para finalizar — tudo que falta imprimir nos pedidos da fila, por parte (produto ou placa), agrupado por cor ou por produto.
+   O dono junta na mesa as peças da mesma cor (de produtos e pedidos diferentes), imprime e marca aqui o que saiu:
+   as peças vão aos pedidos na ordem da fila e o que passar vai para o estoque (mesmo caminho do ✓ Imprimi do plano). */
+function corGrupo(g){const F=(g.pl?(g.pl.fil||[]).map(m=>({f:m.filamentoId,g:+m.g||0})):matDoItem(g.itens[0].x).map(m=>({f:m.f,g:+m.g||0}))).filter(m=>m.f&&m.g>0).sort((a,b)=>b.g-a.g);
+  return{f:F[0]?.f||"",outras:[...new Set(F.slice(1).map(m=>m.f))].filter(f=>f!==F[0]?.f)}}
+let _finalG=[];
+function renderFinal(){const el=$("#prFinal");if(!el)return;const G=_finalG=pendentesPlano();el.hidden=!G.length;if(!G.length){el.innerHTML="";return}
+  const ver=LS.get("finalVer")==="produto"?"produto":"cor",B={},ordem=[];
+  G.forEach((g,k)=>{g.k=k;g.c=corGrupo(g);g.tot=soma(g.itens,y=>y.r);const ch=ver==="cor"?g.c.f:g.p.id;if(!B[ch]){B[ch]=[];ordem.push(ch)}B[ch].push(g)});
+  const cab=ch=>{const L=B[ch],t=soma(L,g=>g.tot);if(ver==="cor"){const f=filamentoDe(ch);return`${f?nomeFil(f):"⚪ sem filamento"} <span class="muted" style="font-weight:400">· ${num(t,0)} peça${t===1?"":"s"}</span>`}
+    return`${esc(L[0].p.nome)} <span class="muted" style="font-weight:400">· ${num(t,0)} peça${t===1?"":"s"}</span>`};
+  const lin=g=>{const f=filamentoDe(g.c.f),pu=+g.pl?.porUn||1;
+    return`<div class="fLin" style="display:flex;gap:8px;align-items:center;padding:6px 0 6px 4px;border-top:1px solid #e5e7eb;min-width:0;text-align:left">
+      <input type="checkbox" id="fk${g.k}" data-fk="${g.k}" style="flex:none;width:20px;height:20px;margin:0">
+      <label for="fk${g.k}" style="display:block;flex:1;min-width:0;font-weight:400;margin:0;cursor:pointer">${ver==="produto"&&f?bolinha(corDe(f))+" ":""}${ver==="cor"?`<b>${esc(g.p.nome)}</b>${g.pl?` · ${esc(g.pl.nome)}`:""}`:`<b>${g.pl?esc(g.pl.nome):esc(g.p.nome)}</b>`}${pu>1?` <small class="muted">(${num(g.tot*pu,0)} partes)</small>`:""}
+        <br><small class="muted">${g.itens.map(y=>`${esc(y.o.cliente)} ${num(y.r,0)}${y.o.etapa==="imprimindo"?" (imprimindo)":""}`).join(" · ")}${g.c.outras.length?` · também ${g.c.outras.map(x=>{const f=filamentoDe(x);return`<span title="${esc(nomeFilTxt(f))}">${f?bolinha(corDe(f)):"⚪"}</span>`}).join("")}`:""}</small></label>
+      <input type="number" data-fq="${g.k}" aria-label="Quantas imprimiu" min="0" step="1" value="${g.tot}" style="flex:none;width:4.5em;margin:0"></div>`};
+  const bt=(v,t)=>`<button type="button" class="btn sm${ver===v?"":" sec2"}" onclick="LS.set('finalVer','${v}');renderFinal()">${t}</button>`;
+  el.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>📋 Para finalizar</b><span class="row" style="gap:4px">${bt("cor","🎨 Por cor")}${bt("produto","🧸 Por produto")}</span></div>
+    <p class="muted" style="margin:2px 0 4px;font-size:.82rem">Tudo que falta imprimir nos pedidos. Junte na mesa as peças da mesma cor, imprima e marque aqui o que saiu (pode mudar a quantidade; o que passar do pedido vai para o estoque).</p>`+
+    ordem.map(ch=>`<div style="margin-top:10px"><div style="font-weight:600">${cab(ch)}</div>${B[ch].map(lin).join("")}</div>`).join("")+
+    `<div class="row" style="margin-top:10px;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" onclick="imprimiFinal()">✓ Imprimi o que marquei</button><span class="muted" id="fMsg" style="font-size:.85rem"></span></div>`;
+  el.querySelectorAll("[data-fq]").forEach(i=>i.addEventListener("input",()=>{const c=el.querySelector(`[data-fk="${i.dataset.fq}"]`);if(c)c.checked=+i.value>0}))}
+window.imprimiFinal=async()=>{const el=$("#prFinal"),M=[...el.querySelectorAll("[data-fk]:checked")].map(c=>{const g=_finalG[+c.dataset.fk];
+    return{g,q:Math.max(0,Math.round(+el.querySelector(`[data-fq="${c.dataset.fk}"]`).value||0))}}).filter(m=>m.g&&m.q>0);
+  if(!M.length){$("#fMsg").textContent="Marque as peças que saíram da mesa.";return}
+  const tot=soma(M,m=>m.q);
+  if(!await confirmar(`Marcar como impresso: ${M.map(m=>`${num(m.q,0)}× ${m.g.p.nome}${m.g.pl?` (${m.g.pl.nome})`:""}`).join(", ")}?`,"✓ Marcar"))return;
+  const antes=JSON.stringify(D),toca=new Set(),txt=[];
+  M.forEach(({g,q})=>{for(const y of g.itens){if(q<=0)break;const u=Math.min(q,y.r);marcaFeito(y.x,g.p,g.pl,u);y.r-=u;q-=u;toca.add(y.o)}
+    const s=sobraEstoque(g.p,g.pl,q);if(s.txt)txt.push(s.txt)});
+  limparCache();const {res}=reservaProntas(),prontos=[];
+  toca.forEach(o=>{if((o.itens||[]).every((x,i)=>!x.produtoId||faltaItem(x,(res[o.id]||[])[i])===0)){o.etapa="pronto";prontos.push(o.cliente)}});
+  salvar();renderProducao();toastDesfazer(`${num(tot,0)} peça(s) marcadas como impressas`+(prontos.length?` · pronto: ${prontos.join(", ")}`:""),antes,"✓");
+  status((prontos.length?`pronto: pedido de ${prontos.join(", ")}`:`${num(tot,0)} peça(s) marcadas como impressas`)+txt.join(""))};
 window.zeraFeito=async id=>{const o=D.orcamentos.find(x=>x.id===id);if(!o)return;
   if(!await confirmar(`Desfazer as peças marcadas como impressas no pedido de ${o.cliente}?`,"Desfazer"))return;
   (o.itens||[]).forEach(x=>{delete x.feito;delete x.feitoPl});if(o.etapa==="pronto")o.etapa="fila";salvar();renderProducao()};
@@ -2554,7 +2591,7 @@ function renderProdEstoque(){
       <td class="n">${(o.itens||[]).map(x=>brl(x.real?.custoUn??x.custo)).join(", ")}</td><td class="n">${brl(soma(o.itens||[],x=>qtdEstocada(x)*(x.real?.custoUn??+x.custo??0)))}</td>
       <td style="white-space:nowrap"><button class="btn sm sec2" onclick="gastosEstoque('${o.id}')">✏️ Corrigir</button> <button class="btn sm del" onclick="apagar('orcamentos','${o.id}')">✕</button></td></tr>`).join("")+`</table></div>`
     :'<p class="muted">Nenhuma produção para o estoque ainda.</p>'}
-function renderProducao(){renderProdEstoque();renderAgenda();renderPlano();
+function renderProducao(){renderProdEstoque();renderAgenda();renderFinal();renderPlano();
   const L=filaProd(), E=estoques(), precisa={}, hj=hoje(), {res}=reservaProntas();
   const cards=L.map((o,n)=>{
     const u=res[o.id]||[], h=hPedido(o,u), g={}; // 1.43.0: só o que não está pronto entra no tempo e no material
@@ -3708,6 +3745,9 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.60.0",data:"2026-12-13",titulo:"📋 Para finalizar: o que falta imprimir, por cor",itens:[
+    {novo:"A Fila mostra a lista de tudo que falta imprimir nos pedidos, cada parte com a cor, a quantidade e o cliente, junta por cor (ou por produto).",uso:"Produção › Fila › 📋 Para finalizar. Use 🎨 Por cor para montar a mesa com as peças da mesma cor, de pedidos diferentes."},
+    {novo:"Depois de imprimir, você marca o que saiu e o painel distribui nos pedidos; o que passar vai para o estoque.",uso:"Marque as linhas, corrija a quantidade se precisar e toque em ✓ Imprimi o que marquei. Errou? ↶ Desfazer logo depois. O plano antigo continua em 🧩 Plano sugerido, fechado embaixo."}]},
   {v:"1.59.0",data:"2026-12-13",titulo:"Escolher o produto e depois a parte",itens:[
     {novo:"No ✓ Imprimi, ao incluir peças de outro modelo, você escolhe primeiro o produto e, se ele é montado de placas, depois a parte.",uso:"Produção › 🧩 Plano › ✓ Imprimi › ＋ Incluí peças de outro modelo: Produto, depois Parte (mostra quem está esperando ou “para o estoque”)."},
     {novo:"Renomear as partes de um produto montado de placas.",uso:"Produtos › ✏️ Editar no produto: cada placa tem o nome num campo. Troque (ex.: Eye1 → Olhos) e salve o produto."}]},
