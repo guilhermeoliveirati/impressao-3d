@@ -79,7 +79,7 @@ Igual à Oficina: código e dados na mesma pasta do Google Drive; o git só leva
   "parcelamentos": [ { "id", "descricao", "total", "parcelas", "inicio": "AAAA-MM", "pessoas": ["Eu", …], "pagos": { "AAAA-MM": [true, false, …] },
                      "material": filamentoId | null, "materialG" /* compra de filamento parcelada: entra no estoque */, "data" /* dia da compra (1.13.0) */, "doGui" /* 💰 pago do bolso do Gui (1.14.0) */ } ],
   "estoque": [ { "id", "data", "filamentoId", "tipo": "compra" | "inicial" | "perda", "g", "valor", "kg" /* só inicial: preço do kg do dia */, "obs" /* "acerto de estoque" (1.27.0) */ } ],
-  "orcamentos": [ { "id", "data", "cliente", "validade" /* dias */, "itens": [ …iguais aos da venda… ], "frete", "valor", "custo", "obs",
+  "orcamentos": [ { "id", "data", "cliente", "validade" /* dias; sem uso desde 1.60.1 */, "itens": [ …iguais aos da venda… ], "frete", "valor", "custo", "obs",
                     "status": "aberto" | "producao" | "aprovado" /* vendido */ | "estocado" /* 📦 guardado nas peças prontas, estocadoEm (1.34.0) */ | "recusado", "vendaId": null, "clienteId",
                     "etapa": "fila" | "imprimindo" | "pronto" /* só em producao */, "aprovadoEm": "AAAA-MM-DD",
                     "vendedor" /* 1.53.0 */, "ordem" /* posição na fila */, "prazo": "AAAA-MM-DD" /* entregar até */, "sinal" /* R$ já recebido */, "inicio" /* ISO: ▶ Começar (1.47.0) */ } ],
@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-13, versão 1.60.0)
+## Estado atual (2026-12-14, versão 1.60.1)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -391,6 +391,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 - 1.59.0: ✓ Imprimi › ＋ Incluí peças: escolhe o produto (`optProd`: Esperando na fila / Só para o estoque) e depois a parte (`optParte`, só produto com placas; parte sem pedido vai ao estoque como solta); Produtos › Editar renomeia as partes (`#pPlInfo` com `data-plnome`; `mostrarPlacas` não redesenha as mesmas placas).
 - 1.60.0 (pedido do dono, que juntava à mão no WhatsApp as peças da mesma cor de pedidos diferentes): Fila › 📋 Para finalizar (`#prFinal`, `renderFinal`, `corGrupo` = filamento com mais gramas da placa ou do item): `pendentesPlano` por cor ou por produto (`p3d.finalVer`), linha com ✓ e quantidade;
   `imprimiFinal` (confirmar) distribui nos pedidos na ordem com `marcaFeito`, o excedente vai a `sobraEstoque`, pedido completo → pronto, ↶ Desfazer (`toastDesfazer(txt,antes,ico)`). O 🧩 Plano sugerido ficou num `<details>` fechado.
+- 1.60.1 (pedido do dono): saiu o campo Validade (dias) do orçamento; sem “válido até” na lista, no Hoje e no envio (texto e imagem). Orçamentos antigos guardam `validade`, que não é mais usada.
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -495,3 +496,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.58.0 | 2026-12-11 | ✓ Imprimi editável: quantas peças saíram de cada pedido (o que falta continua no plano) e peças de outros modelos incluídas na mesma mesa (vão aos pedidos que esperam, sobra para o estoque) |
 | 1.59.0 | 2026-12-13 | ✓ Imprimi: escolher o produto e depois a parte ao incluir peças de outro modelo; renomear as partes do produto montado de placas em Produtos › Editar |
 | 1.60.0 | 2026-12-13 | Fila › 📋 Para finalizar: tudo que falta imprimir nos pedidos, por cor ou por produto, com ✓ Imprimi o que marquei (distribui nos pedidos, sobra ao estoque, desfazer); plano sugerido fica fechado |
+| 1.60.1 | 2026-12-14 | Orçamento sem o campo Validade (dias) e sem “válido até” na lista, no Hoje e no envio ao cliente |

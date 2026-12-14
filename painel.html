@@ -391,7 +391,6 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
       <input type="hidden" name="id">
       <label style="grid-column:1/-1">Cliente<span class="campoBtn"><select name="cliente" id="oCli" required></select><button type="button" class="btn sm sec2" id="oNovoCli" title="Cadastrar cliente novo">＋ Novo</button></span></label>
       <label>Data<input name="data" type="date" required></label>
-      <label id="oValLbl">Validade (dias)<input name="validade" type="number" min="1" step="1" value="7"></label>
       <label id="oPrazoLbl">Entregar até <span class="muted">(opcional)</span><input name="prazo" type="date"></label>
       <input type="hidden" name="vendedor" value="">
       <div class="chips" id="oVend" style="grid-column:1/-1"></div>
@@ -919,7 +918,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.60.0";
+const VERSAO="1.60.1";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1272,7 +1271,6 @@ function renderHoje(){const hj=hoje(),am=maisDias(1),F=filaProd(),L=[],lin=(ic,t
   F.filter(o=>!ehEstoqueOrc(o)&&(o.prazo===hj||o.prazo===am)&&o.etapa!=="pronto").forEach(o=>lin("📅",`Entregar ${o.prazo===hj?"hoje":"amanhã"}: <b>${esc(o.cliente)}</b>`,ag[o.id]?`fica pronto ${fmtQuando(ag[o.id].fim)}${ag[o.id].atrasa?" · ⚠️ vai atrasar":""}`:"",verFila));
   F.filter(o=>!ehEstoqueOrc(o)&&o.etapa==="pronto").forEach(o=>lin("✅",`Pedido de <b>${esc(o.cliente)}</b> pronto`,`${brl(o.valor)} · falta lançar a venda`,`<button class="btn sm" onclick="concluirProd('${o.id}')">🧾 Lançar a venda</button>`));
   D.vendas.filter(v=>v.recebido===false).forEach(v=>lin("💰",`Receber <b>${brl(aReceber(v))}</b> de ${esc(v.cliente)}`,`venda de ${fmtData(v.data)}`,`<button class="btn sm" onclick="recebi('${v.id}')">💰 Recebi</button>${pixOk()?` <button class="btn sm sec2" onclick="pixVenda('${v.id}')">💠 Pix</button>`:""}`));
-  D.orcamentos.filter(o=>o.status==="aberto"&&venceEm(o)>=hj&&venceEm(o)<=am).forEach(o=>lin("📝",`Orçamento de <b>${esc(o.cliente)}</b> vence ${venceEm(o)===hj?"hoje":"amanhã"}`,brl(o.valor),`<button class="btn sm sec2" onclick="abrirMes('orcamentos');editarOrc('${o.id}')">Ver</button>`));
   const naFila=new Set(F.filter(ehEstoqueOrc).flatMap(o=>(o.itens||[]).map(x=>x.produtoId)));
   faltaPronto().forEach(x=>naFila.has(x.p.id)?lin("🔔",`Produzir <b>${esc(x.p.nome)}</b>`,`tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)} · já tem lote na fila`,verFila)
     :lin("🔔",`Produzir <b>${esc(x.p.nome)}</b>`,`tem ${num(x.tem,0)} pronta${x.tem===1?"":"s"}, mínimo ${num(x.min,0)}`,`<button class="btn sm" onclick="porNaFila('${x.p.id}')">▶ Pôr na fila</button>`));
@@ -1930,7 +1928,7 @@ $("#oNovoProd").onclick=()=>irCadastrar("produto",-1);
 $("#oNovoCli").onclick=()=>irCadastrar("cliente");
 fO.cliente.addEventListener("change",e=>{if(e.target.value==="__novo"){e.target.value="";irCadastrar("cliente")}ajustaOrcEst()});
 // 1.36.2: pedido para o 📦 Estoque da empresa não tem validade nem data de entrega
-const ajustaOrcEst=()=>{const est=fO.cliente.value===CLI_EST;$("#oValLbl").hidden=est;$("#oPrazoLbl").hidden=est;if(est)fO.prazo.value="";
+const ajustaOrcEst=()=>{const est=fO.cliente.value===CLI_EST;$("#oPrazoLbl").hidden=est;if(est)fO.prazo.value="";
   $("#oVend").hidden=est;chipsVendedor(fO,"#oVend")}; // 1.53.0: quem vendeu já no orçamento
 $("#oVend").addEventListener("click",e=>{const n=e.target.dataset?.vd;if(n==null)return;fO.vendedor.value=fO.vendedor.value===n?"":n;chipsVendedor(fO,"#oVend")});
 // Cliente do orçamento: escolhido numa lista do cadastro; "＋ Cadastrar cliente novo…" leva à aba Clientes.
@@ -2026,7 +2024,7 @@ fO.onsubmit=e=>{e.preventDefault();
   const ant=D.orcamentos.find(x=>x.id===fO.id.value);
   const vp=voltaProd; // veio da Produção (✏️ Editar): volta para lá
   // ...ant mantém o que não está no formulário (etapa, ordem, sinal, data de aprovação)
-  const o={...(ant||{}),id:fO.id.value||novoId("o"),data:fO.data.value,prazo:fO.prazo.value,cliente:cli.nome,clienteId:cli.id,validade:Math.max(1,Math.round(+fO.validade.value||7)),
+  const o={...(ant||{}),id:fO.id.value||novoId("o"),data:fO.data.value,prazo:fO.prazo.value,cliente:cli.nome,clienteId:cli.id,
     itens:L.map((x,i)=>({...(ant?.itens?.[i]?.feito>0&&ant.itens[i].produtoId===(x.produtoId||null)?{feito:Math.min(+ant.itens[i].feito,+x.qtd||1)}:{}),
       ...(ant?.itens?.[i]?.feitoPl&&ant.itens[i].produtoId===(x.produtoId||null)?{feitoPl:Object.fromEntries(Object.entries(ant.itens[i].feitoPl).map(([k,v])=>[k,Math.min(+v,+x.qtd||1)]))}:{}),produtoId:x.produtoId||null,nome:x.nome.trim(),qtd:+x.qtd||1,preco:r2(x.preco),custo:r2(x.custo),...(matDoItem(x).length?{mat:matDoItem(x)}:{}),...(insGravar(x).length?{ins:insGravar(x)}:{}),...(x.insumoId?{insumoId:x.insumoId}:{}),...(x.detalhe?{detalhe:x.detalhe}:{})})),
     frete:r2(fO.frete.value),valor:r2(fO.valor.value),custo,obs:fO.obs.value.trim(),status:ant?.status||"aberto",vendaId:ant?.vendaId||null};
@@ -2036,7 +2034,6 @@ fO.onsubmit=e=>{e.preventDefault();
   if(vp){abrirMes("producao");status(`pedido de ${o.cliente} atualizado`);return}
   renderOrcamentos();status(`orçamento de ${o.cliente} salvo`);
 };
-const venceEm=o=>{const d=new Date(o.data+"T12:00");d.setDate(d.getDate()+(o.validade||7));return d.toLocaleDateString("sv-SE")};
 const ST_ORC={aberto:["Em aberto",""],producao:["Em produção",""],aprovado:["Vendido","ok"],estocado:["📦 Guardado no estoque","ok"],recusado:["Recusado","aberto"]};
 function renderOrcamentos(){
   opcoesCli();
@@ -2045,10 +2042,10 @@ function renderOrcamentos(){
   $("#oFiltro").innerHTML=[["aberto","Em aberto"],["producao","Em produção"],["aprovado","Vendidos"],["estocado","📦 Para estoque"],["recusado","Recusados"],["todos","Todos"]]
     .map(([k,t])=>`<button type="button" class="chip${filtroOrc===k?" on":""}" data-f="${k}">${t} (${qtd(k)})</button>`).join("");
   const L=D.orcamentos.filter(o=>filtroOrc==="todos"||o.status===filtroOrc).slice().sort((a,b)=>b.data.localeCompare(a.data));
-  $("#oLista").innerHTML=L.length?L.map(o=>{const venceu=o.status==="aberto"&&venceEm(o)<hoje(),l=o.valor-(o.custo||0),temVenda=D.vendas.some(v=>v.id===o.vendaId);
+  $("#oLista").innerHTML=L.length?L.map(o=>{const l=o.valor-(o.custo||0),temVenda=D.vendas.some(v=>v.id===o.vendaId);
     return`<div class="pcard">
     <div class="l1"><b>${esc(o.cliente)}</b><span class="tag ${ST_ORC[o.status][1]}">${ST_ORC[o.status][0]}</span></div>
-    <div class="l3">${o.vendedor?`🧑‍💼 ${esc(o.vendedor)} · `:""}${fmtData(o.data)} · ${venceu?`<span class="taxa">venceu em ${fmtData(venceEm(o))}</span>`:`válido até ${fmtData(venceEm(o))}`}</div>
+    <div class="l3">${o.vendedor?`🧑‍💼 ${esc(o.vendedor)} · `:""}${fmtData(o.data)}</div>
     <div class="l3">${esc(descItens(o))}${o.frete?` · frete ${brl(o.frete)}`:""}</div>
     <div class="nums"><div><small>Valor</small><b>${brl(o.valor)}</b></div><div><small>Custo</small><b>${brl(o.custo)}</b></div><div><small>Lucro</small><b class="${l>=0?"lucro":"taxa"}">${brl(l)}</b></div></div>
     ${o.obs?`<div class="l3">${esc(o.obs)}</div>`:""}
@@ -2061,7 +2058,7 @@ function renderOrcamentos(){
 }
 $("#oFiltro").addEventListener("click",e=>{const f=e.target.dataset?.f;if(f){filtroOrc=f;renderOrcamentos()}});
 window.editarOrc=id=>{const o=D.orcamentos.find(x=>x.id===id);
-  opcoesCli(ehEstoqueOrc(o));fO.id.value=o.id;fO.cliente.value=ehEstoqueOrc(o)?CLI_EST:(D.clientes.find(c=>c.id===o.clienteId)||clientePorNome(o.cliente))?.id||"";fO.data.value=o.data;fO.validade.value=o.validade||7;fO.frete.value=o.frete||0;fO.prazo.value=o.prazo||"";fO.valor.value=o.valor;fO.obs.value=o.obs||"";fO.vendedor.value=o.vendedor||"";
+  opcoesCli(ehEstoqueOrc(o));fO.id.value=o.id;fO.cliente.value=ehEstoqueOrc(o)?CLI_EST:(D.clientes.find(c=>c.id===o.clienteId)||clientePorNome(o.cliente))?.id||"";fO.data.value=o.data;fO.frete.value=o.frete||0;fO.prazo.value=o.prazo||"";fO.valor.value=o.valor;fO.obs.value=o.obs||"";fO.vendedor.value=o.vendedor||"";
   edO.set(o.itens);valorManual=true;ajustaOrcEst();$("#oTitulo").textContent="✏️ Editando orçamento de "+o.cliente;calcOrc();scrollTo({top:0,behavior:"smooth"})};
 window.recusarOrc=id=>{D.orcamentos.find(x=>x.id===id).status="recusado";salvar();renderOrcamentos()};
 window.reabrirOrc=id=>{D.orcamentos.find(x=>x.id===id).status="aberto";filtroOrc="aberto";salvar();renderOrcamentos()};
@@ -2152,7 +2149,7 @@ window.porNaFila=pid=>{const p=D.produtos.find(x=>x.id===pid);if(!p)return;const
   $("#pfMesas").oninput=()=>{$("#pfPecas").value=Math.max(1,Math.round(+$("#pfMesas").value||1))*un;res()};
   $("#pfPecas").oninput=()=>{$("#pfMesas").value=Math.ceil(Math.max(1,+$("#pfPecas").value||1)/un);res()};res();
   $("#pfOk").onclick=()=>{const q=Math.max(1,Math.round(+$("#pfPecas").value||1)),x=itemDoCatalogo(p.id,q);
-    const o={id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,validade:7,prazo:"",itens:[x],frete:0,valor:r2(x.preco*q),custo:r2(x.custo*q),obs:"lote para o estoque",
+    const o={id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,prazo:"",itens:[x],frete:0,valor:r2(x.preco*q),custo:r2(x.custo*q),obs:"lote para o estoque",
       status:"producao",etapa:"fila",aprovadoEm:hoje(),ordem:Math.max(-1,...filaProd().map(y=>y.ordem??-1))+1,vendaId:null};
     D.orcamentos.push(o);$("#modal").hidden=true;salvar();document.querySelector("#nav [data-s=producao]").click();status(`${q}× ${p.nome} na fila para o estoque`)}};
 /* 📂 Ler arquivo do fatiador (1.45.0): Bambu Studio / Orca › "Exportar todo o arquivo fatiado" (.gcode.3mf, todas as placas).
@@ -2318,7 +2315,7 @@ window.registrarProducao=pid=>{
     if(regFoto)p.foto=regFoto;
     p.minPronto=$("#rgMin").value===""?null:Math.max(0,Math.round(+$("#rgMin").value));
     const real={...g};delete real.total;delete real.horas;delete real.receita;
-    D.orcamentos.push({id:novoId("o"),data,cliente:NOME_EST,clienteId:CLI_EST,validade:7,
+    D.orcamentos.push({id:novoId("o"),data,cliente:NOME_EST,clienteId:CLI_EST,
       itens:[{produtoId:p.id,nome:p.nome,qtd:g.qtd,preco:precoDe(p),custo:g.custoUn,mat:g.mat.map(m=>({f:m.f,g:r2(m.g/g.qtd)})),...(g.ins.length?{ins:g.ins.map(m=>({i:m.i,q:r4(m.q/g.qtd)}))}:{}),real}],
       frete:0,valor:r2(precoDe(p)*g.qtd),custo:g.total,obs:"registrado na Produção",status:"estocado",estocadoEm:data,vendaId:null});
     $("#modal").hidden=true;salvar();render();status(`${num(g.qtd,0)}× ${p.nome} guardados nas peças prontas a ${brl(g.custoUn)} cada`)}};
@@ -2345,12 +2342,12 @@ async function imagemOrc(o){const W=1080,PAD=56,RH=170,IT=o.itens||[],F="system-
   g.textAlign="right";
   if(o.frete){g.fillStyle="#475569";g.font=`400 34px ${F}`;g.fillText(`Frete / entrega: ${brl(o.frete)}`,W-PAD,y+20);y+=60}
   g.fillStyle="#6d28d9";g.font=`700 60px ${F}`;g.fillText(`Total ${brl(o.valor)}`,W-PAD,y+60);
-  g.fillStyle="#64748b";g.font=`400 30px ${F}`;g.fillText(`Válido até ${fmtData(venceEm(o))}${o.prazo?` · entrega até ${fmtData(o.prazo)}`:""}`,W-PAD,y+115);
+  g.fillStyle="#64748b";g.font=`400 30px ${F}`;if(o.prazo)g.fillText(`Entrega até ${fmtData(o.prazo)}`,W-PAD,y+115);
   g.textAlign="left";
   return await new Promise(r=>c.toBlob(r,"image/png"))}
 window.enviarOrc=async id=>{const o=D.orcamentos.find(x=>x.id===id);
   const txt=`*Orçamento*\nCliente: ${o.cliente}\nData: ${fmtData(o.data)}\n\n`+o.itens.map(x=>{const p=D.produtos.find(y=>y.id===x.produtoId),d=p&&detalhesProd(p).replace("📏 ","");return`${num(x.qtd,0)}× ${x.nome}: ${brl(x.preco*x.qtd)}`+(d?`\n   ${d}`:"")}).join("\n")+
-    (o.frete?`\nFrete: ${brl(o.frete)}`:"")+`\n\n*Total: ${brl(o.valor)}*\nVálido até ${fmtData(venceEm(o))}.`+(o.obs?`\n\n${o.obs}`:"")+
+    (o.frete?`\nFrete: ${brl(o.frete)}`:"")+`\n\n*Total: ${brl(o.valor)}*`+(o.obs?`\n\n${o.obs}`:"")+
     (pixOk()&&+o.valor>0?`\n\nPix copia e cola (${brl(o.valor-(+o.sinal||0))}):\n${pixPayload(o.valor-(+o.sinal||0))}`:"");
   abrirModal(`<h2>📤 Enviar orçamento</h2><p class="muted" style="margin-top:0">A imagem leva a foto de cada peça, os preços e o total.</p>
     <img id="eoImg" alt="Imagem do orçamento" style="width:100%;border-radius:12px;border:1px solid #e2e8f0;min-height:80px">
@@ -2497,7 +2494,7 @@ function marcaFeito(x,p,pl,q){if(!(q>0))return;const P=pl&&placasDe(p);
 function sobraEstoque(p,pl,est){let txt="";const P=pl&&placasDe(p);if(!(est>0))return{n:0,txt};
   if(P){const S=p.soltas={...(p.soltas||{})};S[pl.n]=(+S[pl.n]||0)+est;const m=Math.min(...P.map(z=>+S[z.n]||0));
     if(m>0)P.forEach(z=>{S[z.n]-=m;if(!S[z.n])delete S[z.n]});txt=` · ${esc(p.nome)}, partes guardadas: ${P.map(z=>`${esc(z.nome)} ${num(+S[z.n]||0,0)}`).join(", ")}`;est=m}
-  if(est){const x=itemDoCatalogo(p.id,est);D.orcamentos.push({id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,validade:7,prazo:"",itens:[x],frete:0,
+  if(est){const x=itemDoCatalogo(p.id,est);D.orcamentos.push({id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,prazo:"",itens:[x],frete:0,
     valor:r2(x.preco*est),custo:r2(x.custo*est),obs:"sobra da mesa (plano de impressão)",status:"estocado",estocadoEm:hoje(),vendaId:null})}
   return{n:est,txt}}
 window.imprimiPlano=n=>{const j=planoImpressao()[n];if(!j)return;
@@ -3745,6 +3742,8 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.60.1",data:"2026-12-14",titulo:"Orçamento sem validade",itens:[
+    {novo:"Saiu o campo Validade (dias) do orçamento. A lista, o quadro Hoje e o orçamento enviado ao cliente não falam mais em \"válido até\".",uso:"Nada muda no jeito de usar: é só um campo a menos para preencher."}]},
   {v:"1.60.0",data:"2026-12-13",titulo:"📋 Para finalizar: o que falta imprimir, por cor",itens:[
     {novo:"A Fila mostra a lista de tudo que falta imprimir nos pedidos, cada parte com a cor, a quantidade e o cliente, junta por cor (ou por produto).",uso:"Produção › Fila › 📋 Para finalizar. Use 🎨 Por cor para montar a mesa com as peças da mesma cor, de pedidos diferentes."},
     {novo:"Depois de imprimir, você marca o que saiu e o painel distribui nos pedidos; o que passar vai para o estoque.",uso:"Marque as linhas, corrija a quantidade se precisar e toque em ✓ Imprimi o que marquei. Errou? ↶ Desfazer logo depois. O plano antigo continua em 🧩 Plano sugerido, fechado embaixo."}]},
