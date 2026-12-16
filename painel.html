@@ -918,7 +918,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.60.1";
+const VERSAO="1.60.2";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1942,8 +1942,8 @@ function irCadastrar(tipo,linha=-1){retorno={tipo,linha};
   document.querySelector(`#nav [data-s=${tipo==="cliente"?"clientes":"produtos"}]`).click();
   if(tipo==="cliente"){limparCli();fC.nome.focus()}else{limparProduto();fP.nome.focus()}}
 // item do orçamento a partir do catálogo: produto (id) ou embalagem/material ("ins:id")
-function itemDoCatalogo(k,q){if(k.startsWith("ins:")){const u=insumoDe(k.slice(4));return u&&{produtoId:null,insumoId:u.id,nome:u.nome,qtd:q,preco:r2(+u.precoVenda||0),custo:r2(+u.precoUn||0),ins:[{i:u.id,q:1}]}}
-  const p=D.produtos.find(y=>y.id===k);return p&&{produtoId:p.id,nome:p.nome,qtd:q,preco:precoQtd(p,q),custo:r2(custoItemProd(p,q).unit),mat:matDeProduto(p)}}
+function itemDoCatalogo(k,q,exato){if(k.startsWith("ins:")){const u=insumoDe(k.slice(4));return u&&{produtoId:null,insumoId:u.id,nome:u.nome,qtd:q,preco:r2(+u.precoVenda||0),custo:r2(+u.precoUn||0),ins:[{i:u.id,q:1}]}}
+  const p=D.produtos.find(y=>y.id===k);return p&&{produtoId:p.id,nome:p.nome,qtd:q,preco:precoQtd(p,q),custo:r2(custoItemProd(p,q,exato).unit),mat:matDeProduto(p)}}
 $("#oVarios").onclick=()=>{const PE=pecasProntas();
   // 1.43.1: o que já está no orçamento aparece marcado, com a quantidade (desmarcar tira do orçamento)
   const chave=x=>x.produtoId||(x.insumoId?"ins:"+x.insumoId:""),ja={};
@@ -2144,11 +2144,11 @@ window.porNaFila=pid=>{const p=D.produtos.find(x=>x.id===pid);if(!p)return;const
       <label>Peças<input id="pfPecas" type="number" min="1" step="1" value="${sug*un}"></label></form>
     <div class="calc" id="pfRes" style="margin-top:8px"></div>
     <div class="row" style="margin-top:10px"><button class="btn" type="button" id="pfOk">▶ Pôr na fila</button></div>`);
-  const res=()=>{const q=Math.max(1,Math.round(+$("#pfPecas").value||1)),x=itemDoCatalogo(p.id,q);
-    $("#pfRes").innerHTML=`⏱️ ${fmtTempo(hImprimir(x,q))} de impressão · 🧵 ${fmtG(soma(x.mat||[],m=>m.g)*q)} · custo ≈ <b>${brl(x.custo*q)}</b> (${brl(x.custo)} por peça)`};
+  const res=()=>{const q=Math.max(1,Math.round(+$("#pfPecas").value||1)),x=itemDoCatalogo(p.id,q,true);
+    $("#pfRes").innerHTML=`⏱️ ${fmtTempo(hImprimir(x,q,true))} de impressão · 🧵 ${fmtG(soma(x.mat||[],m=>m.g)*q)} · custo ≈ <b>${brl(x.custo*q)}</b> (${brl(x.custo)} por peça)`+(q%un?`<br><small class="muted">${q>un?`Imprime ${Math.floor(q/un)} mesa${q>=2*un?"s":""} inteira${q>=2*un?"s":""} + só ${q%un} peça${q%un>1?"s":""}.`:`Imprime só ${q} peça${q>1?"s":""} (a mesa inteira faz ${un}).`}</small>`:"")};
   $("#pfMesas").oninput=()=>{$("#pfPecas").value=Math.max(1,Math.round(+$("#pfMesas").value||1))*un;res()};
   $("#pfPecas").oninput=()=>{$("#pfMesas").value=Math.ceil(Math.max(1,+$("#pfPecas").value||1)/un);res()};res();
-  $("#pfOk").onclick=()=>{const q=Math.max(1,Math.round(+$("#pfPecas").value||1)),x=itemDoCatalogo(p.id,q);
+  $("#pfOk").onclick=()=>{const q=Math.max(1,Math.round(+$("#pfPecas").value||1)),x=itemDoCatalogo(p.id,q,true);
     const o={id:novoId("o"),data:hoje(),cliente:NOME_EST,clienteId:CLI_EST,prazo:"",itens:[x],frete:0,valor:r2(x.preco*q),custo:r2(x.custo*q),obs:"lote para o estoque",
       status:"producao",etapa:"fila",aprovadoEm:hoje(),ordem:Math.max(-1,...filaProd().map(y=>y.ordem??-1))+1,vendaId:null};
     D.orcamentos.push(o);$("#modal").hidden=true;salvar();document.querySelector("#nav [data-s=producao]").click();status(`${q}× ${p.nome} na fila para o estoque`)}};
@@ -2399,12 +2399,12 @@ const restoPl=(x,u,pl)=>Math.max(0,(+x.qtd||0)-(+u||0)-feitoPlDe(x,pl));
 // horas de uma placa para q peças: placas × (tempo + limpar a placa) + trabalho manual; cheia = sempre a placa inteira
 function hPlaca(p,pl,q,cheia){if(!(q>0))return 0;const N=capPl(pl),m=Math.ceil(q/N),lim=+(D.config.limparMesaMin??10)||0,
   t=cheia||q>=N?m*(+pl.min||0):(+pl.min||0)*q/N,mao=(+p.maoMin||0)/Math.max(1,Math.round(+p.unidades||1))/placasDe(p).length*q;return(t+m*lim+mao)/60}
-function hItemFalta(x,u){const p=x.produtoId&&D.produtos.find(q=>q.id===x.produtoId),P=placasDe(p);
+function hItemFalta(x,u,exato){if(exato)return hImprimir(x,faltaItem(x,u),true);const p=x.produtoId&&D.produtos.find(q=>q.id===x.produtoId),P=placasDe(p);
   return P?soma(P,pl=>hPlaca(p,pl,restoPl(x,u,pl),mesaInteira())):hImprimir(x,faltaItem(x,u))}
 function reservaProntas(exceto){const PE={...pecasProntas()},res={};
   filaProd().forEach(o=>{if(o.id!==exceto&&!ehEstoqueOrc(o))res[o.id]=usoProntas(o.itens||[],PE)});return{livre:PE,res}}
 function hImprimir(x,q,exato){return q>0?(tempoInfo({...x,qtd:q},exato)?.h||0):0}
-function hPedido(o,u){return(o.itens||[]).reduce((s,x,i)=>s+hItemFalta(x,(u||[])[i]),0)}
+function hPedido(o,u){const ex=ehEstoqueOrc(o);return(o.itens||[]).reduce((s,x,i)=>s+hItemFalta(x,(u||[])[i],ex),0)}
 // horas que faltam imprimir na fila (pedidos que ainda não estão prontos), sem as peças prontas
 function horasFila(exceto){const {res}=reservaProntas(exceto);return soma(filaProd().filter(o=>o.id!==exceto&&o.etapa!=="pronto"),o=>hPedido(o,res[o.id]))}
 function maisDias(n){const d=new Date(hoje()+"T12:00");d.setDate(d.getDate()+n);return d.toLocaleDateString("sv-SE")}
@@ -2595,7 +2595,7 @@ function renderProducao(){renderProdEstoque();renderAgenda();renderFinal();rende
     (o.itens||[]).forEach((x,i)=>matDoItem(x).forEach(m=>{g[m.f]=(g[m.f]||0)+m.g*faltaItem(x,u[i])}));
     if(o.etapa!=="pronto")for(const f in g)precisa[f]=(precisa[f]||0)+g[f];
     // 1.55.1: só o total de filamento (pedido do dono); com a mesa inteira, os gramas da mesa toda, como o tempo. As cores ficam na dica (title).
-    const gT=(o.itens||[]).reduce((t,x,i)=>t+soma(matDoItem(x),m=>+m.g||0)*qImpX(x,faltaItem(x,u[i])),0),
+    const gT=(o.itens||[]).reduce((t,x,i)=>t+soma(matDoItem(x),m=>+m.g||0)*(ehEstoqueOrc(o)?faltaItem(x,u[i]):qImpX(x,faltaItem(x,u[i]))),0),
       mats=gT>0?`<span title="${esc(Object.entries(g).filter(([f,q])=>q>0).map(([f,q])=>`${fmtG(q)} ${nomeFilTxt(filamentoDe(f))}`).join(" + "))}">${fmtG(gT)} de filamento</span>`:"";
     const et=o.etapa||"fila", atras=!!o.prazo&&o.prazo<hj, falta=r2(o.valor-(+o.sinal||0));
     return`<div class="pcard${atras?" atrasado":""}">
@@ -3339,7 +3339,8 @@ function custoFil(id,g){const A=lotes()[id]||[],partes=[];let r=+g||0,valor=0;
   return{valor,partes}}
 const fifoTxt=(id,g)=>g>0?"usa "+custoFil(id,g).partes.map(x=>`${fmtG(x.g)} a ${brl(x.kg)}/kg${x.falta?" (falta no estoque)":""}`).join(" + "):"";
 // custo do item: as qtd peças gastam o filamento dos lotes (o mais antigo primeiro)
-function custoItemProd(p,qtd){const q=qImp(p,Math.max(1,+qtd||1)),kg={};
+// 1.60.2: exato = só as peças pedidas (lote do ▶ Pôr na fila), sem arredondar para a mesa inteira
+function custoItemProd(p,qtd,exato){const q=exato?Math.max(1,Math.round(+qtd||1)):qImp(p,Math.max(1,+qtd||1)),kg={};
   matDeProduto(p).forEach(x=>{const g=x.g*q;kg[x.f]=g>0?custoFil(x.f,g).valor/g*1000:precoKgDe(x.f)});
   return custoQtd(p,q,id=>kg[id]??precoKgDe(id))}
 /* 1.46.0: custo de q peças. Sem o arquivo de 1 peça (p.um), é o da mesa cheia ÷ peças, como antes.
@@ -3742,6 +3743,8 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.60.2",data:"2026-12-15",titulo:"▶ Pôr na fila só com as peças pedidas",itens:[
+    {novo:"O lote para o estoque agora calcula o tempo, o filamento e o custo só das peças que você pediu. Antes, 1 peça mostrava o tempo da mesa inteira (ex.: 1 Cachorro Natal aparecia com 21h).",uso:"Produtos › ▶ Pôr na fila: digite as peças; se forem menos que a mesa, aparece \"Imprime só N peças\". O cartão na Fila mostra o mesmo tempo."}]},
   {v:"1.60.1",data:"2026-12-14",titulo:"Orçamento sem validade",itens:[
     {novo:"Saiu o campo Validade (dias) do orçamento. A lista, o quadro Hoje e o orçamento enviado ao cliente não falam mais em \"válido até\".",uso:"Nada muda no jeito de usar: é só um campo a menos para preencher."}]},
   {v:"1.60.0",data:"2026-12-13",titulo:"📋 Para finalizar: o que falta imprimir, por cor",itens:[
