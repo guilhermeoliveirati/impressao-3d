@@ -918,7 +918,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.60.3";
+const VERSAO="1.61.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1573,6 +1573,34 @@ window.editarProd=id=>carregarProduto(D.produtos.find(x=>x.id===id));
 window.novoProduto=()=>{limparProduto();$("#pLado").hidden=false;$("#pCancelar").textContent="✕ Cancelar";$("#pCancelarTopo").hidden=false;
   scrollTo({top:0,behavior:"smooth"});setTimeout(()=>fP.nome.focus(),300)};
 window.duplicarProd=id=>carregarProduto(D.produtos.find(x=>x.id===id),true);
+/* 1.61.0: 🎨 Outra cor (pedido do dono): o mesmo produto com outra cor. Troca cada filamento (na mesa, no arquivo de 1 peça e nas placas)
+   e abre o formulário de produto novo já preenchido; quem salva é o usuário. */
+const corCurta=f=>f?f.nome.replace(/^filamento\s+/i,"").replace(/^cor de\s+/i,""):"";
+window.outraCor=id=>{const p=D.produtos.find(x=>x.id===id);if(!p)return;
+  const g={};(p.filamentos||[]).forEach(f=>{if(filamentoDe(f.filamentoId))g[f.filamentoId]=(g[f.filamentoId]||0)+(+f.g||0)});
+  (p.placas||[]).forEach(pl=>(pl.fil||[]).forEach(f=>{if(filamentoDe(f.filamentoId)&&!(f.filamentoId in g))g[f.filamentoId]=0}));
+  const ids=Object.keys(g).sort((a,b)=>g[b]-g[a]);
+  if(!ids.length){avisar("Este produto não tem filamento cadastrado para trocar.");return}
+  const L=D.filamentos.slice().sort((a,b)=>nomeFilTxt(a).localeCompare(nomeFilTxt(b),"pt-BR"));
+  const nomeSug=troca=>{const prin=filamentoDe(troca[ids[0]]);return troca[ids[0]]!==ids[0]&&prin?`${p.nome} (${corCurta(prin)})`:`${p.nome} (outra cor)`};
+  abrirModal(`<h2>🎨 ${esc(p.nome)} em outra cor</h2>
+    <p class="muted" style="margin-top:0">Escolha a cor nova de cada filamento. Tempo, gramas, peças por mesa e placas ficam iguais.</p>
+    <div id="ocLin">${ids.map(i=>`<label style="display:block;margin-bottom:8px"><span class="muted">${esc(nomeFil(filamentoDe(i)))}${g[i]?` · ${fmtG(g[i]*Math.max(1,Math.round(+p.unidades||1)))} na mesa`:""} → passa a ser</span>
+      <select data-oc="${i}" style="width:100%">${L.map(f=>`<option value="${f.id}"${f.id===i?" selected":""}>${esc(nomeFil(f))}</option>`).join("")}</select></label>`).join("")}</div>
+    <label style="display:block">Nome do produto novo<input id="ocNome" style="width:100%" value="${esc(nomeSug({}))}"></label>
+    <div class="row" style="margin-top:12px"><button class="btn" type="button" id="ocOk">🎨 Continuar</button></div>`);
+  let nomeMexido=false;const troca=()=>{const t={};document.querySelectorAll("[data-oc]").forEach(s=>t[s.dataset.oc]=s.value);return t};
+  $("#ocNome").oninput=()=>nomeMexido=true;
+  document.querySelectorAll("[data-oc]").forEach(s=>s.onchange=()=>{if(!nomeMexido)$("#ocNome").value=nomeSug(troca())});
+  $("#ocOk").onclick=()=>{const t=troca(),nome=$("#ocNome").value.trim();
+    if(!Object.keys(t).some(k=>t[k]!==k)){avisar("Escolha pelo menos uma cor diferente.");return}
+    if(!nome){avisar("Dê um nome ao produto novo.");return}
+    if(D.produtos.some(x=>norm(x.nome)===norm(nome))){avisar("Já existe um produto com esse nome. Troque o nome.");return}
+    const q=JSON.parse(JSON.stringify(p)),tf=a=>(a||[]).forEach(f=>{if(t[f.filamentoId])f.filamentoId=t[f.filamentoId]});
+    tf(q.filamentos);if(q.um)tf(q.um.fil);(q.placas||[]).forEach(pl=>tf(pl.fil));delete q.soltas;
+    $("#modal").hidden=true;document.querySelector("#nav [data-s=produtos]").click();carregarProduto(q,true);fP.nome.value=nome;
+    $("#pTitulo").textContent="🎨 Novo produto (outra cor)";calcProduto();
+    status("Confira a foto (é a da cor antiga) e toque em Salvar produto")}};
 function renderProdutos(){
   if(!fP.nome.value&&!fP.id.value)limparProduto();else{rowsFil();calcProduto()}
   $("#dlCats").innerHTML=[...new Set(D.produtos.map(p=>p.categoria).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("");
@@ -1602,7 +1630,7 @@ function renderProdutos(){
     ${um?(()=>{const p1=precoQtd(p,1);return`<div class="l3">🔹 Só 1 peça: ${fmtTempo(um.horasQ)} · custo <b>${brl(um.unit)}</b> · preço <b>${brl(p1)}</b> · lucro <b class="${p1-um.unit>=0?"lucro":"taxa"}">${brl(p1-um.unit)}</b></div>`})():""}
     ${detalhesProd(p)?`<div class="det">${esc(detalhesProd(p))}</div>`:""}
     <div class="l3">Margem ${pct(pr?l/pr:0)} do preço${lucroHora(p)!=null?` · ⏱️ <b>${brl(lucroHora(p))}</b> por hora de impressora`:""} · ${vend[p.id]?`${num(vend[p.id],0)} vendidos`:"nenhum vendido"}${p.obs?` · ${esc(p.obs)}`:""}</div>
-    <div class="acts"><button class="btn sm sec2" onclick="enviarProd('${p.id}')" title="Mandar foto, detalhes e preço ao cliente">📤 Enviar</button><button class="btn sm sec2" onclick="editarProd('${p.id}')">Editar</button><button class="btn sm sec2" onclick="porNaFila('${p.id}')" title="Planejar: o lote entra na Fila de produção">▶ Pôr na fila</button><button class="btn sm sec2" onclick="registrarProducao('${p.id}')" title="Já imprimiu: registrar as peças no estoque">🏭 Produzi</button><button class="btn sm sec2" onclick="duplicarProd('${p.id}')">Duplicar</button><button class="btn sm del" onclick="apagar('produtos','${p.id}')">✕</button></div></div>`}).join("")
+    <div class="acts"><button class="btn sm sec2" onclick="enviarProd('${p.id}')" title="Mandar foto, detalhes e preço ao cliente">📤 Enviar</button><button class="btn sm sec2" onclick="editarProd('${p.id}')">Editar</button><button class="btn sm sec2" onclick="porNaFila('${p.id}')" title="Planejar: o lote entra na Fila de produção">▶ Pôr na fila</button><button class="btn sm sec2" onclick="registrarProducao('${p.id}')" title="Já imprimiu: registrar as peças no estoque">🏭 Produzi</button><button class="btn sm sec2" onclick="outraCor('${p.id}')" title="Cadastrar o mesmo produto com outra cor">🎨 Outra cor</button><button class="btn sm sec2" onclick="duplicarProd('${p.id}')">Duplicar</button><button class="btn sm del" onclick="apagar('produtos','${p.id}')">✕</button></div></div>`}).join("")
     :`<p class="muted">${D.produtos.length?(filtroProd!=="todos"?"Nenhum produto neste filtro.":"Nenhum produto com esse nome."):"Nenhum produto cadastrado ainda. Preencha a calculadora acima e clique em Salvar produto."}</p>`;
 }
 $("#pBusca").oninput=renderProdutos;
@@ -3745,6 +3773,8 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.61.0",data:"2026-12-21",titulo:"🎨 Mesmo produto em outra cor",itens:[
+    {novo:"Cada produto do catálogo ganhou o botão 🎨 Outra cor: cria o mesmo produto trocando só as cores. Tempo, gramas, peças por mesa e placas ficam iguais.",uso:"Produtos › 🎨 Outra cor no produto: escolha a cor nova de cada filamento, confira o nome (ex.: Cachorro Natal (Rosa)), toque em Continuar e depois em Salvar produto. Troque a foto se quiser."}]},
   {v:"1.60.3",data:"2026-12-21",titulo:"Tempo em dias, horas e minutos",itens:[
     {novo:"O Tempo total (e os outros tempos de impressão) aparece em dias, horas e minutos: 43h29m23s vira 1d 19h 29min. Abaixo de 1 hora continua com os segundos.",uso:"Pode digitar do mesmo jeito: 1d 19h 29min ou 43h29m23s continuam valendo."}]},
   {v:"1.60.2",data:"2026-12-15",titulo:"▶ Pôr na fila só com as peças pedidas",itens:[
