@@ -516,7 +516,7 @@ html[data-tema="escuro"] img,html[data-tema="escuro"] canvas,html[data-tema="esc
         <label hidden>Impressora<select name="impressoraId" id="pImp"></select></label><!-- 1.33.0: sempre a Bambu Lab A1 (a primeira de Config) -->
         <div style="grid-column:1/-1" id="pFat"></div><div style="grid-column:1/-1" id="pPlInfo"></div>
         <div style="grid-column:1/-1" id="pUmBox"><div id="pUmFat"></div><div id="pUmInfo"></div></div>
-        <label title="Do fatiador: “Tempo total” da mesa inteira (todas as peças da impressão)">⏱️ Tempo total (fatiador)<input name="tempoTotal" placeholder="ex.: 21h23m" autocomplete="off"></label>
+        <label title="Do fatiador: “Tempo total” da mesa inteira (todas as peças da impressão)">⏱️ Tempo total (fatiador)<input name="tempoTotal" placeholder="ex.: 1d 5h 23min" autocomplete="off"></label>
         <label title="Quantas peças saem de uma impressão (mesa cheia)">Peças por impressão<input name="unidades" type="number" step="1" min="1" value="1"></label>
         <label title="Preparar o arquivo, tirar da mesa, lixar, pintar, montar… (tempo total da impressão). Aceita 30s, 5m, 1h30m ou só minutos">✋ Trabalho manual<input name="maoMin" placeholder="ex.: 45s, 5m, 1h30m" autocomplete="off"></label>
         <label title="Peças deste produto já impressas e guardadas. Se contar um número diferente, digite e salve: o painel lança o acerto. As vendas tiram daqui.">📦 Peças prontas em estoque<input name="pecasEst" type="number" step="1" min="0" placeholder="0"></label>
@@ -918,7 +918,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.60.2";
+const VERSAO="1.60.3";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1422,10 +1422,12 @@ const vazioNull=v=>v===""||v==null?null:+v;
 function lerMin(txt){const t=String(txt||"").trim().toLowerCase().replace(",",".");if(!t)return null;
   return t.split("+").reduce((tot,pt)=>{pt=pt.trim();if(!pt)return tot;
     if(/^\d+(:\d+){1,2}$/.test(pt)){const a=pt.split(":").map(Number);return tot+(a.length===3?a[0]*60+a[1]+a[2]/60:a[0]+a[1]/60)}
-    const h=+(pt.match(/([\d.]+)\s*h/)||[])[1]||0, m=+(pt.match(/([\d.]+)\s*m(?!s)/)||[])[1]||0, s_=+(pt.match(/([\d.]+)\s*s/)||[])[1]||0;
-    if(!h&&!m&&!s_&&/^[\d.]+$/.test(pt))return tot+(+pt);return tot+h*60+m+s_/60},0)}
-// minutos → "1h08m09s" / "15m4s" (como o fatiador)
-const fmtHMS=min=>{const t=Math.round((+min||0)*60),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s_=t%60;return(h?h+"h":"")+(h||m?m+"m":"")+(s_||(!h&&!m)?s_+"s":"")};
+    const d=+(pt.match(/([\d.]+)\s*d/)||[])[1]||0, h=+(pt.match(/([\d.]+)\s*h/)||[])[1]||0, m=+(pt.match(/([\d.]+)\s*m(?!s)/)||[])[1]||0, s_=+(pt.match(/([\d.]+)\s*s/)||[])[1]||0;
+    if(!d&&!h&&!m&&!s_&&/^[\d.]+$/.test(pt))return tot+(+pt);return tot+d*1440+h*60+m+s_/60},0)}
+// minutos → "15m4s" (menos de 1 h, como o fatiador); 1 h ou mais: "1d 19h 29min" (1.60.3, pedido do dono: dia, hora, minuto)
+const fmtHMS=min=>{const t=Math.round((+min||0)*60);if(t>=3600){const tm=Math.round(t/60),d=Math.floor(tm/1440),h=Math.floor(tm/60)%24,m=tm%60;
+  return[d?d+"d":"",h?h+"h":"",m?m+"min":""].filter(Boolean).join(" ")}
+  const m=Math.floor(t/60),s_=t%60;return(m?m+"m":"")+(s_||!m?s_+"s":"")};
 const lerTempo=(v,un)=>un==="min"?{horas:0,minutos:+v||0}:{horas:+v||0,minutos:0};
 const mostrarTempo=p=>{const t=r2((+p.horas||0)*60+(+p.minutos||0));return t>0&&t%60===0?[t/60,"h"]:t>0?[t,"min"]:[0,"h"]};
 const unForm=()=>Math.max(1,Math.round(+fP.unidades.value||1)), r4=v=>Math.round((+v||0)*1e4)/1e4;
@@ -2104,7 +2106,7 @@ window.gastosEstoque=id=>{const o=D.orcamentos.find(x=>x.id===id);if(!o)return;
       <b>${esc(x.nome)}</b> <span class="muted">(pedido: ${num(x.qtd,0)} peças)</span>
       <form class="f" onsubmit="return false" style="margin-top:8px">
         <label ${lb}>Peças que saíram boas<input data-k="qtd" type="number" min="1" step="1" value="${q}"></label>
-        <label ${lb}>Tempo total (mesa inteira)<input data-k="tot" value="${fmtHMS(prep+mod)}" placeholder="ex.: 21h23m"></label>
+        <label ${lb}>Tempo total (mesa inteira)<input data-k="tot" value="${fmtHMS(prep+mod)}" placeholder="ex.: 1d 5h 23min"></label>
         <label ${lb}>Trabalho manual<input data-k="mao" value="${mao?fmtHMS(mao):""}" placeholder="ex.: 10m"></label>
         ${mats.map(m=>`<label ${lb}>${esc(nomeFil(filamentoDe(m.f)))} (g, mesa)<input data-k="g" data-f="${m.f}" type="number" min="0" step="any" value="${m.g}"></label>`).join("")}
         ${ins.map(m=>`<label ${lb}>🔩 ${esc(insumoDe(m.i)?.nome||"material")} (un)<input data-k="u" data-u="${m.i}" type="number" min="0" step="1" value="${m.q}"></label>`).join("")}
@@ -2257,7 +2259,7 @@ window.registrarProducao=pid=>{
       <div style="grid-column:1/-1" id="rgFat"></div>
       <label ${lb}>Data<input id="rgData" type="date" value="${hoje()}"></label>
       <label ${lb}>Peças que saíram boas<input data-k="qtd" type="number" min="1" step="1" value="1"></label>
-      <label ${lb}>Tempo total (mesa inteira)<input data-k="tot" placeholder="ex.: 21h23m"></label>
+      <label ${lb}>Tempo total (mesa inteira)<input data-k="tot" placeholder="ex.: 1d 5h 23min"></label>
       <label ${lb}>Trabalho manual<input data-k="mao" placeholder="ex.: 10m"></label>
       <label ${lb}>Preço de venda de 1 peça (R$)<input id="rgPreco" type="number" min="0" step="0.01" placeholder="vazio = sugerido"></label>
       <label ${lb} title="Quando as peças prontas ficarem abaixo disso, o painel avisa para produzir mais">🔔 Avisar com menos de<input id="rgMin" type="number" min="0" step="1" placeholder="sem aviso"></label>
@@ -3743,6 +3745,8 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.60.3",data:"2026-12-21",titulo:"Tempo em dias, horas e minutos",itens:[
+    {novo:"O Tempo total (e os outros tempos de impressão) aparece em dias, horas e minutos: 43h29m23s vira 1d 19h 29min. Abaixo de 1 hora continua com os segundos.",uso:"Pode digitar do mesmo jeito: 1d 19h 29min ou 43h29m23s continuam valendo."}]},
   {v:"1.60.2",data:"2026-12-15",titulo:"▶ Pôr na fila só com as peças pedidas",itens:[
     {novo:"O lote para o estoque agora calcula o tempo, o filamento e o custo só das peças que você pediu. Antes, 1 peça mostrava o tempo da mesa inteira (ex.: 1 Cachorro Natal aparecia com 21h).",uso:"Produtos › ▶ Pôr na fila: digite as peças; se forem menos que a mesa, aparece \"Imprime só N peças\". O cartão na Fila mostra o mesmo tempo."}]},
   {v:"1.60.1",data:"2026-12-14",titulo:"Orçamento sem validade",itens:[

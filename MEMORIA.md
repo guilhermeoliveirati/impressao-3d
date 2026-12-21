@@ -245,7 +245,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   Se o GitHub Pages ficar em outra conta do GitHub, adicionar a nova origem no cliente e na chave.
 - Chave "Picker - Painel Impressao 3D": restrita à Picker API e aos sites acima (o console incluiu também a Service Management API, que não dá acesso a dados).
 
-## Estado atual (2026-12-15, versão 1.60.2)
+## Estado atual (2026-12-21, versão 1.60.3)
 
 - Em uso: computador (pasta do Drive) e celular (app instalado, abre pelo Google Drive). Login e sincronização funcionando.
 - Dados reais: Bambu Lab A1 e energia em Config; parcelamento da A1 (3 sócios) a partir de dez/2026; ainda sem vendas.
@@ -393,6 +393,7 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
   `imprimiFinal` (confirmar) distribui nos pedidos na ordem com `marcaFeito`, o excedente vai a `sobraEstoque`, pedido completo → pronto, ↶ Desfazer (`toastDesfazer(txt,antes,ico)`). O 🧩 Plano sugerido ficou num `<details>` fechado.
 - 1.60.1 (pedido do dono): saiu o campo Validade (dias) do orçamento; sem “válido até” na lista, no Hoje e no envio (texto e imagem). Orçamentos antigos guardam `validade`, que não é mais usada.
 - 1.60.2 (pedido do dono): lote do ▶ Pôr na fila (📦 Estoque da empresa) só com as peças pedidas, sem a regra da mesa inteira: `custoItemProd(p,q,exato)`, `itemDoCatalogo(k,q,exato)`, `hItemFalta(x,u,exato)` (exato = `hImprimir(...,true)`, usa o arquivo de 1 peça), `hPedido` passa `ehEstoqueOrc(o)`; gramas do cartão sem `qImpX`. Ex.: 1 Cachorro Natal = 3h10 (antes 21h32, as 4 placas de 9). Pedidos de clientes continuam com a mesa inteira.
+- 1.60.3 (pedido do dono): `fmtHMS` com 1 h ou mais mostra dias, horas e minutos ("1d 19h 29min", sem segundos); abaixo de 1 h continua "15m4s". `lerMin` entende "d". Salvar um produto depois de abrir pode arredondar o tempo para o minuto (até 30 s por mesa).
 - Nenhuma tarefa de código pendente. Próximas ideias só quando o dono pedir.
 
 
@@ -499,3 +500,4 @@ Conferir sintaxe extraindo o `<script>` e rodando `node --check`.
 | 1.60.0 | 2026-12-13 | Fila › 📋 Para finalizar: tudo que falta imprimir nos pedidos, por cor ou por produto, com ✓ Imprimi o que marquei (distribui nos pedidos, sobra ao estoque, desfazer); plano sugerido fica fechado |
 | 1.60.1 | 2026-12-14 | Orçamento sem o campo Validade (dias) e sem “válido até” na lista, no Hoje e no envio ao cliente |
 | 1.60.2 | 2026-12-15 | ▶ Pôr na fila (lote para o estoque) calcula tempo, filamento e custo só das peças pedidas, não da mesa inteira |
+| 1.60.3 | 2026-12-21 | Tempo total e tempos de impressão em dias, horas e minutos (1d 19h 29min); abaixo de 1 hora continua com segundos |
