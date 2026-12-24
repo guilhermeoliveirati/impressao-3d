@@ -918,7 +918,7 @@ function avisar(msg){return new Promise(r=>{
   $("#confNao").hidden=true;$("#conf").hidden=false;b.onclick=()=>{$("#conf").hidden=true;r()}})}
 
 // Versão do painel: aumentar a cada ajuste (ver MEMORIA.md › Versões).
-const VERSAO="1.61.0";
+const VERSAO="1.62.0";
 document.getElementById("versao").textContent=VERSAO;
 
 let D=null, fonte=null, charts={};
@@ -1398,10 +1398,11 @@ $("#pFil").addEventListener("input",atualizaFil);
 $("#pFil").addEventListener("change",atualizaFil);
 $("#pFil").addEventListener("click",e=>{const i=e.target.dataset?.rm;if(i==null)return;if(filamentoDe(prodFil[+i]?.id)){prodArq=null;prodPlacas=null}prodFil.splice(+i,1);rowsFil();calcProduto()});
 $("#pAddFil").onclick=()=>{prodFil.push({id:"",q:0});rowsFil();calcProduto()};
-fatiador($("#pFat"),({min,mat,foto,nome,pecas,placas})=>{fP.tempoTotal.value=fmtHMS(min);prodArq=nome||"arquivo";
+const poeMedida=m=>{if(m?.tam){fP.tamanho.value=m.tam;if(m.esp)fP.espessura.value=m.esp}};
+fatiador($("#pFat"),({min,mat,foto,nome,pecas,placas,med})=>{poeMedida(med);fP.tempoTotal.value=fmtHMS(min);prodArq=nome||"arquivo";
   if(pecas)fP.unidades.value=pecas;prodPlacas=placas||null;
   prodFil=[...mat.map(m=>({id:m.id,q:m.g})),...prodFil.filter(x=>insumoDe(x.id))];rowsFil();
-  if(foto){prodFoto=foto;mostrarFoto()}calcProduto();fP.unidades.focus()},true,"📂 Arquivo da mesa cheia (.gcode.3mf)","tempo, gramas e peças de cada placa: confira antes de usar",{porPlaca:true});
+  if(foto){prodFoto=foto;mostrarFoto()}calcProduto();fP.unidades.focus()},true,"📂 Arquivo da mesa cheia (.gcode.3mf)","tempo, gramas e peças de cada placa: confira antes de usar",{porPlaca:true,med:()=>fP.tamanho.value.trim()});
 /* 1.46.0: arquivo de 1 peça sozinha (opcional): o orçamento de menos peças que a mesa usa o custo real, não o da mesa ÷ peças.
    prodArq = nome do arquivo da mesa (some se digitar tempo ou gramas); prodUm = {min, fil:[{filamentoId,g}] de 1 peça, arq}. */
 let prodArq=null,prodUm=null,prodPlacas=null; // 1.57.0: prodPlacas = placas do arquivo (peça montada de partes)
@@ -1412,8 +1413,8 @@ function mostrarPlacas(){const el=$("#pPlInfo");if(!el)return;const P=prodPlacas
     <small class="muted">O plano de impressão da Fila mostra cada placa com esse nome. Salve o produto para gravar. <a href="#" data-plrm>tirar as placas</a></small></div>`:""}
 $("#pPlInfo").addEventListener("click",e=>{if(e.target.dataset.plrm!=null){e.preventDefault();prodPlacas=null;mostrarPlacas()}});
 $("#pPlInfo").addEventListener("input",e=>{const i=e.target.dataset.plnome;if(i==null)return;e.stopPropagation();const pl=prodPlacas?.[+i];if(pl)pl.nome=e.target.value.trim()||`Placa ${pl.n}`});
-fatiador($("#pUmFat"),({min,mat,nome})=>{prodUm={min:r4(min),fil:mat.filter(m=>filamentoDe(m.id)).map(m=>({filamentoId:m.id,g:r2(m.g)})),arq:nome||"arquivo"};calcProduto()},
-  false,"📂 Arquivo de 1 peça sozinha (opcional)","exporte também só 1 peça: o orçamento de poucas peças fica com o custo certo");
+fatiador($("#pUmFat"),({min,mat,nome,med})=>{poeMedida(med);prodUm={min:r4(min),fil:mat.filter(m=>filamentoDe(m.id)).map(m=>({filamentoId:m.id,g:r2(m.g)})),arq:nome||"arquivo"};calcProduto()},
+  false,"📂 Arquivo de 1 peça sozinha (opcional)","exporte também só 1 peça: o orçamento de poucas peças fica com o custo certo",{med:()=>fP.tamanho.value.trim()});
 $("#pUmInfo").addEventListener("click",e=>{if(e.target.dataset.umrm!=null){prodUm=null;calcProduto()}});
 const vazioNull=v=>v===""||v==null?null:+v;
 /* Tempo de impressão: um campo só, em horas ou em minutos (o dados.json continua com "horas" e "minutos"). */
@@ -2195,7 +2196,13 @@ async function lerZip(arq){const b=new Uint8Array(await arq.arrayBuffer()),dv=ne
   const ler=async nome=>{const x=ent[nome];if(!x)return null;const ini=x.off+30+dv.getUint16(x.off+26,true)+dv.getUint16(x.off+28,true),d=b.subarray(ini,ini+x.cs);
     if(x.met===0)return d;if(x.met!==8)throw new Error("Não consegui abrir este arquivo (compressão diferente).");
     return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer())};
-  return{ler}}
+  // só o começo do arquivo (o gcode tem dezenas de MB; a altura está nas primeiras linhas)
+  const inicio=async nome=>{const x=ent[nome];if(!x)return"";const ini=x.off+30+dv.getUint16(x.off+26,true)+dv.getUint16(x.off+28,true),d=b.subarray(ini,ini+x.cs);
+    if(x.met===0)return td.decode(d.subarray(0,8192));if(x.met!==8)return"";
+    const r=new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(),dec=new TextDecoder();let t="";
+    while(t.length<8192){const{done,value}=await r.read();if(done)break;t+=dec.decode(value.subarray(0,8192),{stream:true})}
+    r.cancel().catch(()=>{});return t};
+  return{ler,inicio}}
 async function lerFatiadorArq(arq){
   if(typeof DecompressionStream==="undefined")throw new Error("Este navegador não abre o arquivo do fatiador. Atualize o Chrome.");
   const z=await lerZip(arq),x=await z.ler("Metadata/slice_info.config");
@@ -2208,8 +2215,18 @@ async function lerFatiadorArq(arq){
       fil:[...pl.querySelectorAll("filament")].map(f=>({cor:(f.getAttribute("color")||"#999999").slice(0,7).toUpperCase(),g:+f.getAttribute("used_g")||0,tipo:f.getAttribute("type")||""})).filter(f=>f.g>0)}})
     .filter(p=>p.seg>0||p.fil.length);
   if(!placas.length)throw new Error("Nenhuma placa fatiada no arquivo. Fatie todas as placas antes de exportar.");
-  for(const p of placas){const im=await z.ler(`Metadata/plate_${p.n}.png`);if(im)p.img=new Blob([im],{type:"image/png"})}
+  for(const p of placas){const im=await z.ler(`Metadata/plate_${p.n}.png`);if(im)p.img=new Blob([im],{type:"image/png"});
+    p.med=[];try{const j=await z.ler(`Metadata/plate_${p.n}.json`); // 1.62.0: medida de cada peça da placa, em mm
+      if(j){const h=+((await z.inicio(`Metadata/plate_${p.n}.gcode`)).match(/max_z_height:\s*([\d.]+)/)||[])[1]||0;
+        (JSON.parse(new TextDecoder().decode(j)).bbox_objects||[]).forEach(o=>{const c=o.bbox||[];if(c.length<4||/wipe.?tower/i.test(o.name||""))return;
+          const l=r1(c[2]-c[0]),k=r1(c[3]-c[1]);if(l>0&&k>0&&!p.med.some(m=>Math.abs(m.l-l)<1&&Math.abs(m.c-k)<1))
+            p.med.push({nome:(o.name||"").replace(/\.(stl|3mf|obj|step|stp)/ig,"").replace(/(\s+\d+)+$/,"").trim()||"Peça",l,c:k,h:r1(h)})})}}catch{}
+    p.med.sort((a,b)=>b.l*b.c-a.l*a.c)}
   return placas}
+const r1=v=>Math.round(v*10)/10;
+// texto da medida de 1 peça: até 10 mm de altura vai para Espessura; mais alta entra no Tamanho
+function txtMedida(l,c,h,redonda){const b=redonda?"Ø "+num(Math.max(l,c),1):[l,c].filter(v=>v>0).map(v=>num(v,1)).join(" × ");
+  return{tam:b?b+(h>10?" × "+num(h,1):"")+" mm":"",esp:h>0&&h<=10?num(h,1)+" mm":""}}
 // filamento cadastrado com a cor mais parecida (ou o que o usuário escolheu da última vez para essa cor)
 const rgbDe=h=>{h=String(h||"").replace("#","");return h.length>=6?[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)):[153,153,153]};
 const filDaCor=hex=>{const lem=(LS.get("corMat")||{})[hex];if(lem&&filamentoDe(lem))return lem;
@@ -2236,6 +2253,14 @@ function fatiador(box,aplicar,comFoto,rotulo,dica,opc){
     res.querySelector(".fatCores").innerHTML=Object.entries(cores).map(([c,g])=>{const sel=ant[c]??filDaCor(c);return`<div class="fatCor"><span class="fatSw" style="background:${c}" title="${c}"></span>
       <b style="min-width:70px">${gg(g)}</b><select data-fcor="${c}" aria-label="Filamento da cor ${c}">${sel?"":'<option value="" selected>⚠️ escolha o filamento</option>'}${
       D.filamentos.map(f=>`<option value="${f.id}"${f.id===sel?" selected":""}>${esc(nomeFil(f))}</option>`).join("")}</select></div>`}).join("")};
+  // 1.62.0: medida de 1 peça (opc.med devolve o tamanho que o produto já tem); peça montada de várias placas começa vazia
+  let medMexeu=false;const opcMed=()=>placas.flatMap(p=>(p.med||[]).map(m=>({...m,n:p.n}))),vm=k=>+res.querySelector(`[data-fm="${k}"]`)?.value||0,
+    lerMed=()=>txtMedida(vm("l"),vm("c"),vm("h"),res.querySelector("[data-fmred]")?.checked),
+    medTxt=()=>{const t=res.querySelector(".fatMTxt");if(!t)return;const m=lerMed();
+      t.textContent=!m.tam?"Peça montada de várias partes: digite a medida dela pronta, ou deixe vazio.":!res.querySelector("[data-fmusa]").checked?"O tamanho do produto não muda.":`Vai preencher Tamanho: ${m.tam}${m.esp?" · Espessura: "+m.esp:""}`},
+    poeMed=m=>{["l","c","h"].forEach(k=>{const i=res.querySelector(`[data-fm="${k}"]`);if(i)i.value=m&&m[k]?m[k]:""});medTxt()},
+    medInicial=()=>{const O=opcMed();if(!opc?.med||!O.length)return;medMexeu=false;const partes=placas.length>1&&(opc.porPlaca?modo()==="partes":new Set(placas.map(p=>p.nomes.join("|"))).size>1),
+      q=res.querySelector("[data-fmqual]");if(q)q.value=partes?"":"0";poeMed(partes?null:O[0])};
   box.querySelector("input[type=file]").onchange=async e=>{const a=e.target.files[0];e.target.value="";if(!a)return;limpa();arqNome=a.name;
     res.innerHTML='<span class="muted">lendo o arquivo…</span>';
     try{placas=await lerFatiadorArq(a)}catch(er){res.innerHTML="";return avisar(er.message)}
@@ -2252,11 +2277,20 @@ function fatiador(box,aplicar,comFoto,rotulo,dica,opc){
         <option value="iguais"${new Set(placas.map(p=>p.nomes.join("|"))).size>1?"":" selected"}>as mesmas peças (somar as peças)</option></select></label>`:""}
       <p class="fatTot" style="margin:8px 0 4px"></p>
       <div class="fatCores"></div>
+      ${opc?.med&&opcMed().length?`<div class="fatMed" style="margin-top:8px;border-top:1px solid var(--linha,#ddd);padding-top:8px">
+        <label class="fatPl" style="border:0;padding:0"><input type="checkbox" data-fmusa${opc.med()?"":" checked"} style="width:20px;height:20px;min-height:0;flex:none"><span>📏 <b>Medida de 1 peça</b>${opc.med()?` <small class="muted">(o produto já tem ${esc(opc.med())}; marque para trocar)</small>`:""}</span></label>
+        ${opcMed().length>1?`<label style="display:block;margin-top:6px">Medida de<select data-fmqual style="width:100%"><option value="">— digitar a medida —</option>${opcMed().map((m,i)=>`<option value="${i}">Placa ${m.n} · ${esc(m.nome)} · ${num(m.l,1)} × ${num(m.c,1)} mm</option>`).join("")}</select></label>`:""}
+        <div class="fatEd">${[["l","Largura (mm)"],["c","Comprim. (mm)"],["h","Altura (mm)"]].map(([k,t])=>`<label class="fq">${t}<input data-fm="${k}" type="number" min="0" step="any"></label>`).join("")}</div>
+        <label class="fatPl" style="border:0;padding:0"><input type="checkbox" data-fmred style="width:20px;height:20px;min-height:0;flex:none"> Peça redonda (mostrar o diâmetro Ø)</label>
+        <p class="muted fatMTxt" style="margin:4px 0 0"></p></div>`:""}
       ${comFoto&&placas.some(p=>p.img)?`<label class="fatPl" style="border:0"><input type="checkbox" data-ffoto style="width:20px;height:20px;min-height:0;flex:none"> Usar a imagem da placa como foto do produto</label>`:""}
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-fok>✓ Usar estes números</button><button type="button" class="btn sm sec2" data-fno>Cancelar</button></div>`;
-    conta()};
-  res.addEventListener("change",e=>{e.stopPropagation();const d=e.target.dataset;if(d.fpl!=null||d.fmodo!=null||d.fpc!=null||d.fpor!=null)conta()});
-  res.addEventListener("input",e=>{e.stopPropagation();const d=e.target.dataset;if(d.fpc!=null||d.fpor!=null)conta()});
+    conta();medInicial()};
+  res.addEventListener("change",e=>{e.stopPropagation();const d=e.target.dataset;
+    if(d.fmqual!=null){medMexeu=true;poeMed(opcMed()[e.target.value])}else if(d.fmodo!=null&&!medMexeu)medInicial();else if(d.fmred!=null||d.fmusa!=null)medTxt();
+    if(d.fpl!=null||d.fmodo!=null||d.fpc!=null||d.fpor!=null)conta()});
+  res.addEventListener("input",e=>{e.stopPropagation();const d=e.target.dataset;if(d.fm!=null){medMexeu=true;medTxt()}
+    if(d.fpc!=null||d.fpor!=null)conta()});
   res.addEventListener("click",async e=>{
     if(e.target.dataset.fno!=null)return limpa();
     if(e.target.dataset.fok==null)return;
@@ -2272,7 +2306,7 @@ function fatiador(box,aplicar,comFoto,rotulo,dica,opc){
       const I=idx();if(modo()==="partes"&&I.length>1)pls=I.map(i=>{const p=placas[i],g={};
         p.fil.forEach(f=>{const id=res.querySelector(`[data-fcor="${f.cor}"]`)?.value;if(id)g[id]=(g[id]||0)+f.g});
         return{n:p.n,nome:String(vi("fnome",i,"")).trim()||"Placa "+p.n,pecas:pcs(i),porUn:por(i),min:r4(p.seg/60),fil:Object.entries(g).map(([filamentoId,q])=>({filamentoId,g:r2(q)}))}})}
-    aplicar({min:soma(L,p=>p.seg)/60,mat:Object.entries(porId).map(([id,g])=>({id,g})),foto,nome:arqNome,pecas,placas:pls});
+    aplicar({min:soma(L,p=>p.seg)/60,mat:Object.entries(porId).map(([id,g])=>({id,g})),foto,nome:arqNome,pecas,placas:pls,med:res.querySelector("[data-fmusa]")?.checked?lerMed():null});
     limpa();status("números do fatiador preenchidos: confira as peças")})}
 let regMat=[];
 window.registrarProducao=pid=>{
@@ -3773,6 +3807,8 @@ function render(){
    - Depois de cada atualização: mostra uma vez as novidades das versões que o aparelho ainda não viu.
    Fica guardado só no aparelho (localStorage "p3d.versaoVista" e "p3d.passosVistos"). */
 const NOVIDADES=[
+  {v:"1.62.0",data:"2026-12-24",titulo:"📏 Medida da peça pelo arquivo",itens:[
+    {novo:"Ao ler o arquivo do fatiador no produto, o painel mostra a medida de 1 peça (largura, comprimento e altura) e preenche Tamanho e Espessura. Dá para corrigir tudo antes de salvar.",uso:"Produtos › Editar › 📂 ler o arquivo: confira em 📏 Medida de 1 peça, corrija se precisar e marque Peça redonda para mostrar o diâmetro (Ø). Se a peça é montada de várias partes, digite a medida dela pronta. Tamanho que você já digitou só muda se marcar a caixinha."}]},
   {v:"1.61.0",data:"2026-12-21",titulo:"🎨 Mesmo produto em outra cor",itens:[
     {novo:"Cada produto do catálogo ganhou o botão 🎨 Outra cor: cria o mesmo produto trocando só as cores. Tempo, gramas, peças por mesa e placas ficam iguais.",uso:"Produtos › 🎨 Outra cor no produto: escolha a cor nova de cada filamento, confira o nome (ex.: Cachorro Natal (Rosa)), toque em Continuar e depois em Salvar produto. Troque a foto se quiser."}]},
   {v:"1.60.3",data:"2026-12-21",titulo:"Tempo em dias, horas e minutos",itens:[
